@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "manager": {
+    "console": {
+      "listen": "127.0.0.1",
+      "port": 18210
+    }
+  },
+  "rules": [
+    {
+      "id": "lan-web",
+      "name": "局域网共享本机服务",
+      "type": "http",
+      "enabled": true,
+      "listen": "0.0.0.0",
+      "port": 18203,
+      "upstream": "http://127.0.0.1:8080",
+      "image": {
+        "on": false,
+        "mode": "off",
+        "cap": 1024,
+        "quality": 92,
+        "paths": []
+      },
+      "auth": {
+        "on": true,
+        "keys": [
+          "PASTE-YOUR-KEY-HERE"
+        ]
+      },
+      "notes": "把本机 8080 的服务给同网段的人用。开着鉴权：客户端要带 Authorization: Bearer <密钥>、x-api-key: <密钥> 或 ?api_key=<密钥>。要完全不设防就把 auth.on 改 false —— 同网段任何人都能进"
+    }
+  ]
+}

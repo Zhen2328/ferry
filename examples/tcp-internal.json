@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "manager": {
+    "console": {
+      "listen": "127.0.0.1",
+      "port": 18210
+    }
+  },
+  "rules": [
+    {
+      "id": "ssh-box",
+      "name": "内网 SSH",
+      "type": "tcp",
+      "enabled": true,
+      "listen": "127.0.0.1",
+      "port": 18222,
+      "upstream": "192.168.1.20:22",
+      "notes": "只绑本机：ssh -p 18222 用户名@127.0.0.1，等于跳到 192.168.1.20 的 22"
+    },
+    {
+      "id": "mysql-box",
+      "name": "内网 MySQL",
+      "type": "tcp",
+      "enabled": true,
+      "listen": "127.0.0.1",
+      "port": 13306,
+      "upstream": "192.168.1.20:3306",
+      "notes": "本机客户端连 127.0.0.1:13306；数据库账号密码仍在数据库那边，这条管道不加密"
+    },
+    {
+      "id": "rdp-box",
+      "name": "内网远程桌面",
+      "type": "tcp",
+      "enabled": false,
+      "listen": "127.0.0.1",
+      "port": 13389,
+      "upstream": "192.168.1.30:3389",
+      "notes": "默认关着，要用再在控制台打开；mstsc 连 127.0.0.1:13389"
+    }
+  ]
+}

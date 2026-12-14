@@ -54,6 +54,64 @@ python -m ferry --silent                :: 启动后不自动打开控制台
 python -m ferry.selftest                :: 规则模型 / 硬校验自测
 ```
 
+## 常见用法
+
+现成的配置在 [`examples/`](examples/)，可以直接当 `rules.json` 用，也可以拿单条规则贴进自己的 `rules.json`：
+
+```bat
+ferry.exe --config examples\lan-llm.json
+```
+
+### 1. 手机 / 平板用本机的 LLM —— `examples/lan-llm.json`
+
+规则绑 `0.0.0.0:18201` → `127.0.0.1:18200`，开密钥、开图片压缩。客户端（Chatbox、Cherry Studio 等）Base URL 填 `http://<电脑IP>:18201/v1`，密钥填 `auth.keys` 里那串。
+
+防火墙要放行（管理员权限的 cmd，一次即可）：
+
+```bat
+netsh advfirewall firewall add rule name="ferry 18201" dir=in action=allow protocol=TCP localport=18201
+```
+
+看本机 IP：`ipconfig`。手机和电脑要在同一个 Wi-Fi / 网段。
+
+### 2. 局域网共享本机服务 —— `examples/lan-web.json`
+
+绑 `0.0.0.0` 就能被同网段访问。开着鉴权时客户端任选一种带法：
+
+```
+Authorization: Bearer <密钥>
+x-api-key: <密钥>
+?api_key=<密钥>
+```
+
+把 `auth.on` 改成 `false` 就完全不设防 —— 同网段任何人都能进，别在公共网络上这么干。
+
+### 3. 转发内网机器（SSH / MySQL / 远程桌面）—— `examples/tcp-internal.json`
+
+纯 TCP 管道，`upstream` 写 `主机:端口`（不要带 `http://`）。绑 `127.0.0.1` 就只有本机能用：
+
+```bat
+ssh -p 18222 用户名@127.0.0.1
+```
+
+想让同网段也能用就把 `listen` 改 `0.0.0.0` 并放行对应端口。这条管道不加密，安全性由上游协议自己负责（SSH/HTTPS 没问题，裸 MySQL 建议只绑本机）。
+
+### 4. 只压图，其余原样透传
+
+`image.mode` 用 `auto`：只有命中 `image.paths` 白名单、`Content-Type: application/json`、而且请求里真的有图片时才处理，其他请求（含流式 SSE）字节级原样转发。同一个端口不需要第二条规则。
+
+### 5. 改密钥 / 临时关掉某条
+
+控制台改完保存即时生效，只改 `cap` 或密钥不会重启规则、正在跑的连接不断。临时不用某条规则，在托盘右键菜单或控制台点一下启停即可，不用删配置。
+
+### 6. 几个常见的坑
+
+- 控制台端口（默认 `18210`）同时是单实例锁，**不能和任何规则端口重复**
+- `image.cap` 必须是 32 的倍数（32×32 像素 = 1 token），且 ≥ 32
+- `auth.on = true` 但 `keys` 为空，保存会被直接拒绝
+- TCP 规则的上游写成 `http://host:port` 会被拒绝
+- 同一进程里两条规则不能抢同一个端口
+
 ## 配置
 
 完整示例见 [`rules.example.json`](rules.example.json)。最小规则：
@@ -114,6 +172,7 @@ ferry/            核心包（规则、代理、TCP、图片、控制台、托�
 console.html      控制台页面（外置，改样式不用重新打包）
 run.py            PyInstaller 入口
 rules.example.json
+examples/         常见用法配置（局域网 LLM、共享服务、内网 TCP）
 tools/make-icon.py
 build.cmd
 ```

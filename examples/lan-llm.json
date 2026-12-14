@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "manager": {
+    "console": {
+      "listen": "127.0.0.1",
+      "port": 18210
+    },
+    "tray": {
+      "enabled": true,
+      "close_to_tray": true,
+      "show_rule_menu": true
+    }
+  },
+  "rules": [
+    {
+      "id": "lan-llm",
+      "name": "手机用本机 LLM",
+      "type": "http",
+      "enabled": true,
+      "listen": "0.0.0.0",
+      "port": 18201,
+      "upstream": "http://127.0.0.1:18200",
+      "image": {
+        "on": true,
+        "mode": "auto",
+        "cap": 1024,
+        "quality": 92,
+        "paths": [
+          "/v1/chat/completions",
+          "/v1/messages",
+          "/v1/responses"
+        ]
+      },
+      "auth": {
+        "on": true,
+        "keys": [
+          "PASTE-YOUR-KEY-HERE"
+        ]
+      },
+      "notes": "手机/平板填 http://电脑IP:18201，密钥就是上面那串；超过 1024 视觉 token 的图片自动压小。Windows 防火墙要放行 18201（见 README 常见用法）"
+    }
+  ]
+}
