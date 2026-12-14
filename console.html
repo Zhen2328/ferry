@@ -249,7 +249,7 @@ function flashConsole(){
   if (flashing) return;
   let on = false, n = 0;
   flashing = setInterval(() => {
-    document.title = (on = !on) ? "🔔 控制台已唤醒" : BASE_TITLE;
+    document.title = (on = !on) ? "🔔 渡口 · 控制台" : BASE_TITLE;
     if (++n > 10){
       clearInterval(flashing); flashing = null;
       document.title = BASE_TITLE;

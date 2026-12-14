@@ -12,7 +12,7 @@ import signal
 import sys
 import threading
 
-from . import __version__, dpi, tray
+from . import __version__, dpi, tray, winfocus
 from .manager import Manager
 
 
@@ -45,14 +45,23 @@ def wake_console(port: int) -> bool:
 
 
 def open_console(port: int) -> None:
-    """打开控制台：已有页面开着就闪烁它，不再叠一个新标签。"""
-    if wake_console(port):
-        return
-    try:
-        import webbrowser
-        webbrowser.open("http://127.0.0.1:%d/" % port)
-    except Exception:
-        pass
+    """打开控制台。
+
+    已经开着：让页面闪一下（标题来回跳）**并且把窗口提到最前**，不再开新标签；
+    没开：用 Edge / Chrome 的 --app 模式开独立控制台窗口（没标签栏，标题固定
+    是「渡口 · 控制台」，下次才找得回来）；浏览器找不到时退回默认浏览器的标签页。
+    """
+    url = "http://127.0.0.1:%d/" % port
+    if wake_console(port) and winfocus.raise_console():
+        return                      # 页面已唤醒，窗口也拎到最前了
+    # 没有页面，或者页面藏在浏览器后台标签里找不到窗口（窗口标题不是控制台）：
+    # 开独立窗口，保证这次一定看得见 —— 找窗口 / 唤醒的活都干完了
+    if not winfocus.open_window(url):
+        try:
+            import webbrowser
+            webbrowser.open(url)
+        except Exception:
+            pass
 
 
 def _norm(path: str) -> str:

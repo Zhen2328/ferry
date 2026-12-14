@@ -15,6 +15,8 @@ import webbrowser
 
 from PIL import Image, ImageDraw
 
+from . import winfocus
+
 # overall state -> background colour
 COLORS = {
     "ok":   (47, 111, 237),     # blue: all running rules are healthy
@@ -159,9 +161,11 @@ class Tray:
     def _open_console(self, *_):
         port = self._state().get("console", {}).get("port") or 18210
         console = getattr(self.mgr, "console", None)
-        if console is not None and console.wake():
-            return                      # 已经有页面开着：只让它闪一下，不新开标签
-        webbrowser.open("http://127.0.0.1:%d/" % port)
+        if console is not None and console.wake() and winfocus.raise_console():
+            return                      # 页面闪一下 + 窗口拎到最前，够了
+        url = "http://127.0.0.1:%d/" % port
+        if not winfocus.open_window(url):   # 没开着 / 找不到窗口：独立控制台窗口
+            webbrowser.open(url)
 
     def _open_logs(self, *_):
         path = self.mgr.log_dir
