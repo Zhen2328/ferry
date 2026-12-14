@@ -20,6 +20,11 @@ header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;
   padding:13px 22px;background:rgba(255,255,255,.86);backdrop-filter:saturate(180%) blur(12px);
   border-bottom:1px solid var(--line)}
 .brand{display:flex;align-items:center;gap:9px}
+.brand.flash{animation:wake 1s ease-out 3}
+@keyframes wake{
+  0%,100%{filter:none}
+  50%{filter:drop-shadow(0 0 8px rgba(22,163,74,.75))}
+}
 .mark{width:22px;height:22px;border-radius:7px;background:var(--accent);
   display:grid;place-items:center;color:#fff;font-size:12px;font-weight:700}
 h1{font-size:14.5px;margin:0;font-weight:600;letter-spacing:.2px}
@@ -212,8 +217,14 @@ const $ = (id) => document.getElementById(id);
 let state = null, editing = null;
 const esc = (s) => String(s ?? "").replace(/[<>&"]/g, c => ({"<":"&lt;",">":"&gt;","&":"&amp;",'"':"&quot;"}[c]));
 
+// 每个标签一个 id：服务端靠它判断「是不是已经有控制台开着」，
+// 重复双击 exe / 点托盘时就不再叠新标签，而是让这个页面闪一下。
+const TAB = (crypto.randomUUID ? crypto.randomUUID() : "t" + Math.random().toString(36).slice(2));
+const BASE_TITLE = document.title;
+let focusSeq = null, flashing = null;
+
 async function api(path, body){
-  const opt = {headers: {"X-Console": TOKEN}};
+  const opt = {headers: {"X-Console": TOKEN, "X-Console-Tab": TAB}};
   if (body !== undefined){
     opt.method = "POST";
     opt.headers["Content-Type"] = "application/json";
@@ -224,6 +235,38 @@ async function api(path, body){
   if (!r.ok) throw new Error(text);
   return text ? JSON.parse(text) : {};
 }
+
+function flashConsole(){
+  try { window.focus(); } catch (e) {}
+  try { window.scrollTo({top: 0, behavior: "smooth"}); } catch (e) {}
+  const brand = document.querySelector(".brand");
+  if (brand){
+    brand.classList.remove("flash");
+    void brand.offsetWidth;          // 重启动画
+    brand.classList.add("flash");
+    setTimeout(() => brand.classList.remove("flash"), 3200);
+  }
+  if (flashing) return;
+  let on = false, n = 0;
+  flashing = setInterval(() => {
+    document.title = (on = !on) ? "🔔 控制台已唤醒" : BASE_TITLE;
+    if (++n > 10){
+      clearInterval(flashing); flashing = null;
+      document.title = BASE_TITLE;
+    }
+  }, 550);
+}
+
+// 关掉/刷新/跳走时立刻报到，服务端马上知道这个页面没了，下次双击就正常开新标签
+addEventListener("pagehide", () => {
+  try {
+    fetch("/api/console/left", {
+      method: "POST", keepalive: true,
+      headers: {"X-Console": TOKEN, "X-Console-Tab": TAB, "Content-Type": "application/json"},
+      body: JSON.stringify({tab: TAB}),
+    });
+  } catch (e) {}
+});
 
 const STATE = {running:"运行中", disabled:"已停用", stopped:"已停止", error:"配置有错"};
 const DOT = {running:"on", disabled:"off", stopped:"off", error:"err"};
@@ -292,6 +335,10 @@ async function refresh(){
   try {
     state = await api("/api/state");
     sessionStorage.removeItem("ferry-reloaded");
+    if (typeof state.focus === "number"){
+      if (focusSeq !== null && state.focus > focusSeq) flashConsole();
+      focusSeq = state.focus;
+    }
     render();
   } catch (e) {
     const msg = String((e && e.message) || e);

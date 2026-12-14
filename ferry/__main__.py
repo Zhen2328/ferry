@@ -24,8 +24,30 @@ def default_config() -> str:
     return os.path.join(base, "rules.json")
 
 
+def wake_console(port: int) -> bool:
+    """问一下已经跑着的实例：有控制台页面开着吗？
+
+    有就让那个页面闪烁提示并返回 True（这次就不开新标签了）；没有返回 False。
+    显式绕过系统代理——127.0.0.1 不该经过任何代理。
+    """
+    try:
+        import json as _json
+        import urllib.request
+        req = urllib.request.Request(
+            "http://127.0.0.1:%d/api/console/wake" % port, data=b"{}", method="POST",
+            headers={"X-Ferry-Wake": "1", "Content-Type": "application/json"})
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        with opener.open(req, timeout=2) as resp:
+            doc = _json.loads(resp.read().decode("utf-8") or "{}")
+        return bool(doc.get("live"))
+    except Exception:
+        return False
+
+
 def open_console(port: int) -> None:
-    """用默认浏览器打开控制台。双击 exe 或重复双击时调用。"""
+    """打开控制台：已有页面开着就闪烁它，不再叠一个新标签。"""
+    if wake_console(port):
+        return
     try:
         import webbrowser
         webbrowser.open("http://127.0.0.1:%d/" % port)

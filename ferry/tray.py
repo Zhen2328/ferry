@@ -158,6 +158,9 @@ class Tray:
     # ---- actions ----------------------------------------------------------
     def _open_console(self, *_):
         port = self._state().get("console", {}).get("port") or 18210
+        console = getattr(self.mgr, "console", None)
+        if console is not None and console.wake():
+            return                      # 已经有页面开着：只让它闪一下，不新开标签
         webbrowser.open("http://127.0.0.1:%d/" % port)
 
     def _open_logs(self, *_):

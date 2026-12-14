@@ -12,6 +12,7 @@ import os
 import socket
 import sys
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from . import __version__
@@ -107,11 +108,51 @@ class ConsoleServer(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = False
 
+    #: 页面多久没动静就算「已经关掉」。后台标签的定时器会被浏览器节流到
+    #: 每分钟一次，所以这个值要留够余量；正常关闭会立刻发 /api/console/left。
+    TAB_IDLE = 180.0
+
     def __init__(self, manager, listen: str, port: int):
         self.manager = manager
         self.token = os.urandom(8).hex()
         self._stop = threading.Event()
+        self._lock = threading.Lock()
+        self._tabs: dict[str, float] = {}
+        self._focus = 0
         super().__init__((listen, port), ConsoleHandler)
+
+    # ---- 页面在场判定 / 唤醒 ------------------------------------------------
+    def tab_seen(self, tid: str) -> None:
+        if not tid:
+            return
+        with self._lock:
+            self._tabs[tid] = time.monotonic()
+
+    def tab_left(self, tid: str) -> None:
+        with self._lock:
+            self._tabs.pop(tid, None)
+
+    def live(self) -> int:
+        """当前还开着的控制台页面数量（顺手淘汰过期的）。"""
+        cutoff = time.monotonic() - self.TAB_IDLE
+        with self._lock:
+            for tid, ts in list(self._tabs.items()):
+                if ts < cutoff:
+                    self._tabs.pop(tid, None)
+            return len(self._tabs)
+
+    def wake(self) -> bool:
+        """有页面开着就让它们闪一下并返 True；没页面返 False，由调用方开新标签。"""
+        if not self.live():
+            return False
+        with self._lock:
+            self._focus += 1
+        return True
+
+    @property
+    def focus(self) -> int:
+        with self._lock:
+            return self._focus
 
     def server_bind(self):
         if os.name == "nt":
@@ -181,6 +222,10 @@ class ConsoleHandler(BaseHTTPRequestHandler):
         except Exception:
             return {}
 
+    def _tab(self) -> str:
+        """页面自己生成的标签 id：用来判断「是不是已经有控制台开着」。"""
+        return (self.headers.get("X-Console-Tab") or "")[:64]
+
     def _state(self) -> dict:
         mgr = self.server.manager
         st = mgr.state()
@@ -212,7 +257,10 @@ class ConsoleHandler(BaseHTTPRequestHandler):
             if not self._token_ok():
                 self._json({"error": "forbidden"}, 403)
                 return
-            self._json(self._state())
+            self.server.tab_seen(self._tab())
+            st = self._state()
+            st["focus"] = self.server.focus
+            self._json(st)
             return
         self._json({"error": "not found"}, 404)
 
@@ -221,12 +269,27 @@ class ConsoleHandler(BaseHTTPRequestHandler):
         if not self._local():
             self._json({"error": "控制台只对本机开放"}, 403)
             return
+        # 重复双击 exe / 托盘点击时来敲门：有页面开着就只让它闪烁，不再开新标签。
+        # 不需要 token（新进程拿不到），但必须是本机 + 带自定义头（跨站表单发不出来）。
+        if path == "/api/console/wake":
+            if not hmac.compare_digest(self.headers.get("X-Ferry-Wake") or "", "1"):
+                self._json({"error": "forbidden"}, 403)
+                return
+            live = self.server.wake()
+            self._json({"live": live, "tabs": self.server.live(),
+                        "focus": self.server.focus})
+            return
         if not self._token_ok():
             self._json({"error": "forbidden"}, 403)
             return
         doc = self._body()
         mgr = self.server.manager
         try:
+            if path == "/api/console/left":
+                # 页面关闭/跳走时发一次（keepalive），立刻把标签从名单里删掉
+                self.server.tab_left(doc.get("tab") or self._tab())
+                self._json({"ok": True})
+                return
             if path == "/api/rule/save":
                 if doc.get("keep_keys") and doc.get("id"):
                     old = mgr.ruleset.get(doc["id"])
