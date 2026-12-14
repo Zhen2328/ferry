@@ -7,6 +7,7 @@ venv/
 build/
 dist/
 *.spec
+ferry.ico
 
 logs/
 *.log
