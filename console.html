@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>渡口 · 控制台</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Crect x='15' y='15' width='226' height='226' rx='56' fill='%232563eb'/%3E%3Cpath d='M64 104H176' stroke='%23fff' stroke-width='20'/%3E%3Cpolygon points='198,104 160,78 160,130' fill='%23fff'/%3E%3Cpath d='M192 152H80' stroke='%23fff' stroke-width='20'/%3E%3Cpolygon points='58,152 96,126 96,178' fill='%23fff'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#f7f8fa; --card:#fff; --ink:#171a20; --muted:#6b7280; --faint:#9aa1ad;
+  --line:#e8eaee; --line2:#f0f2f5;
+  --ok:#16a34a; --ok-bg:#e9f7ef;
+  --warn:#d97706; --warn-bg:#fdf3e3;
+  --bad:#dc2626; --bad-bg:#fdecec;
+  --accent:#2563eb; --accent-hi:#1d4ed8;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:14px/1.6 system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+  -webkit-font-smoothing:antialiased}
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;
+  padding:13px 22px;background:rgba(255,255,255,.86);backdrop-filter:saturate(180%) blur(12px);
+  border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:9px}
+.mark{width:22px;height:22px;border-radius:7px;background:var(--accent);
+  display:grid;place-items:center;color:#fff;font-size:12px;font-weight:700}
+h1{font-size:14.5px;margin:0;font-weight:600;letter-spacing:.2px}
+.ver{font-size:11px;color:var(--faint);padding:1px 6px;border:1px solid var(--line);border-radius:5px}
+.spacer{flex:1}
+.chip{font-size:12px;padding:3px 10px;border-radius:999px;background:#eef1f5;color:var(--muted)}
+.chip.ok{background:var(--ok-bg);color:var(--ok)}
+.chip.warn{background:var(--warn-bg);color:var(--warn)}
+.chip.bad{background:var(--bad-bg);color:var(--bad)}
+main{max-width:940px;margin:0 auto;padding:18px 22px 60px}
+.bar{display:flex;align-items:center;gap:8px;margin-bottom:14px}
+.bar .hint{color:var(--faint);font-size:12px}
+button{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;
+  padding:5px 11px;cursor:pointer;font:inherit;font-size:13px;transition:.12s}
+button:hover{border-color:#cfd4dd;background:#fcfcfd}
+button:active{transform:translateY(.5px)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.primary:hover{background:var(--accent-hi);border-color:var(--accent-hi)}
+button.danger{color:var(--bad)}
+button.danger:hover{border-color:#f3c4c4;background:#fdf6f6}
+
+.rule{background:var(--card);border:1px solid var(--line);border-radius:12px;
+  padding:14px 16px 0;margin-bottom:12px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+.rule .top{display:flex;align-items:flex-start;gap:12px;padding-bottom:12px}
+.dot{width:9px;height:9px;border-radius:50%;margin-top:7px;flex:none}
+.dot.on{background:var(--ok);box-shadow:0 0 0 3px var(--ok-bg)}
+.dot.off{background:#c3c9d4;box-shadow:0 0 0 3px #f1f3f6}
+.dot.err{background:var(--bad);box-shadow:0 0 0 3px var(--bad-bg)}
+.name{font-weight:600;font-size:14.5px;line-height:1.35}
+.addr{font:12px/1.5 ui-monospace,Consolas,"Cascadia Mono",monospace;color:var(--muted);
+  margin-top:2px;word-break:break-all}
+.addr .arrow{color:var(--faint);padding:0 4px}
+.acts{display:flex;gap:6px;flex:none}
+.stats{display:grid;grid-template-columns:repeat(6,1fr);border-top:1px solid var(--line2)}
+.cell{padding:9px 4px 11px;text-align:center;border-right:1px solid var(--line2)}
+.cell:last-child{border-right:0}
+.cell b{display:block;font-size:15px;font-weight:600;line-height:1.4;font-variant-numeric:tabular-nums}
+.cell span{font-size:11px;color:var(--faint)}
+.msg{margin:0 16px 12px;font-size:12.5px;line-height:1.6;padding:8px 11px;border-radius:8px}
+.msg.err{background:var(--bad-bg);color:#9f1c1c}
+.msg.warn{background:var(--warn-bg);color:#8a5a00}
+.probe{margin:0 16px 12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px}
+.probe div{background:#f8f9fb;border:1px solid var(--line2);border-radius:7px;padding:6px 9px;font-size:12px}
+.probe em{font-style:normal;color:var(--faint);margin-right:4px}
+
+.empty{background:var(--card);border:1px dashed var(--line);border-radius:12px;
+  padding:44px 20px;text-align:center;color:var(--faint)}
+.empty b{display:block;color:var(--muted);font-size:14px;margin-bottom:4px}
+footer{max-width:940px;margin:0 auto;padding:0 22px;color:var(--faint);font-size:11.5px}
+
+dialog{border:0;border-radius:14px;padding:0;width:580px;max-width:94vw;
+  box-shadow:0 24px 60px rgba(16,24,40,.22)}
+dialog::backdrop{background:rgba(23,26,32,.34);backdrop-filter:blur(2px)}
+.dlg-head{padding:15px 20px;border-bottom:1px solid var(--line);font-weight:600;font-size:14.5px}
+.dlg-body{padding:4px 20px 16px;max-height:72vh;overflow:auto}
+.dlg-foot{padding:12px 20px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:8px;background:#fcfcfd}
+label{display:block;font-size:12px;color:var(--muted);margin:13px 0 5px}
+input,select{width:100%;border:1px solid var(--line);border-radius:8px;padding:7px 10px;
+  font:14px system-ui;background:#fff;color:var(--ink);outline:none}
+input:focus,select:focus{border-color:#a9c2f5;box-shadow:0 0 0 3px rgba(37,99,235,.12)}
+input.mono{font-family:ui-monospace,Consolas,monospace;font-size:13px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.note{color:var(--faint);font-size:11.5px;margin-top:5px}
+.pick{display:flex;gap:10px;margin-top:8px}
+.pick button{flex:1;padding:15px 14px;text-align:left;line-height:1.45;border-radius:10px}
+.pick b{display:block;font-size:13.5px;margin-bottom:2px}
+.pick small{color:var(--faint);font-size:11.5px}
+.hide{display:none!important}
+.tag{display:inline-block;font-size:10.5px;font-weight:500;color:var(--muted);background:#eef1f5;
+  border-radius:4px;padding:0 5px;margin-left:5px;vertical-align:1px;letter-spacing:.3px}
+.srow{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line2)}
+.srow:last-child{border-bottom:0}
+.srow > div{flex:1;min-width:0}
+.srow b{font-size:13.5px;font-weight:600}
+.srow .note{margin-top:2px;word-break:break-all}
+input.cb{width:18px;height:18px;padding:0;flex:none;accent-color:var(--accent);cursor:pointer}
+</style></head>
+<body>
+<header>
+  <div class="brand"><span class="mark">⇄</span><h1>渡口</h1><span class="ver">v__VERSION__</span></div>
+  <span id="sum" class="chip">读取中…</span>
+  <span class="spacer"></span>
+  <button id="gear" title="设置">设置</button>
+  <button id="add" class="primary">＋ 新建规则</button>
+</header>
+
+<main>
+  <div class="bar">
+    <button id="all-on">全部启用</button>
+    <button id="all-off">全部停用</button>
+    <span class="spacer"></span>
+    <span class="hint" id="cfgpath"></span>
+  </div>
+  <div id="list"></div>
+</main>
+<footer id="foot"></footer>
+
+<dialog id="dlg">
+  <div class="dlg-head" id="dlg-title">新建规则</div>
+  <div class="dlg-body">
+    <div id="pick-type">
+      <label>这条规则做什么</label>
+      <div class="pick">
+        <button data-type="http"><b>HTTP 服务</b><small>能压图片、能验密钥</small></button>
+        <button data-type="tcp"><b>TCP 端口</b><small>纯管道，转 SSH / 数据库</small></button>
+      </div>
+    </div>
+    <div id="form" class="hide">
+      <div class="two">
+        <div><label>名称</label><input id="f-name" placeholder="本地 LLM"></div>
+        <div><label>类型</label><select id="f-type">
+          <option value="http">HTTP 服务</option><option value="tcp">TCP 端口</option></select></div>
+      </div>
+      <div class="two">
+        <div><label>监听地址</label><select id="f-listen">
+          <option value="127.0.0.1">127.0.0.1（仅本机）</option>
+          <option value="0.0.0.0">0.0.0.0（局域网可见）</option></select></div>
+        <div><label>监听端口</label><input id="f-port" class="mono" placeholder="18201"></div>
+      </div>
+      <label>上游地址</label>
+      <input id="f-upstream" class="mono" placeholder="http://127.0.0.1:18200">
+      <div class="note" id="hint-upstream"></div>
+
+      <div id="http-opts">
+        <label>图片处理</label>
+        <div class="two">
+          <div><select id="f-img-on">
+            <option value="1">开启（超过上限就压小）</option>
+            <option value="0">关闭（原样透传）</option></select></div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <input id="f-cap" class="mono" value="1024" title="上限（视觉 token）">
+            <input id="f-quality" class="mono" value="92" title="JPEG 质量">
+          </div>
+        </div>
+        <div class="note">上限按视觉 token 算（32×32 像素 = 1 个），必须是 32 的倍数；右边是 JPEG 质量 1–100</div>
+        <label>只在哪些路径上处理</label>
+        <input id="f-paths" class="mono" value="/v1/chat/completions, /v1/messages, /v1/responses">
+        <div class="note">其它路径原样透传；支持末尾 * 通配</div>
+
+        <label>API 密钥</label>
+        <div style="display:flex;gap:8px">
+          <select id="f-auth-on" style="width:auto">
+            <option value="1">需要密钥</option><option value="0">不需要</option></select>
+          <input id="f-key" class="mono" placeholder="留空则不改，填了就替换" style="flex:1">
+          <button id="f-gen" type="button">生成</button>
+        </div>
+        <div class="note" id="hint-key"></div>
+      </div>
+
+      <label>备注</label>
+      <input id="f-notes" placeholder="可选">
+      <div id="err" class="msg err hide"></div>
+      <div id="warn" class="msg warn hide"></div>
+    </div>
+  </div>
+  <div class="dlg-foot">
+    <button id="cancel">取消</button>
+    <button id="save" class="primary">保存</button>
+  </div>
+</dialog>
+
+<dialog id="settings">
+  <div class="dlg-head">设置</div>
+  <div class="dlg-body">
+    <div class="srow">
+      <div><b>开机自启</b><div class="note" id="s-auto-note">…</div></div>
+      <input type="checkbox" class="cb" id="s-auto">
+    </div>
+    <div class="srow">
+      <div><b>日志目录</b><div class="note" id="s-logs"></div></div>
+      <button id="s-open-logs">打开</button>
+    </div>
+    <div class="srow">
+      <div><b>程序目录</b><div class="note" id="s-dir"></div></div>
+      <button id="s-open-dir">打开</button>
+    </div>
+    <div class="srow">
+      <div><b>配置文件</b><div class="note" id="s-cfg"></div></div>
+    </div>
+    <div class="srow">
+      <div><b>控制台</b><div class="note" id="s-console"></div></div>
+    </div>
+  </div>
+  <div class="dlg-foot"><button id="s-close">关闭</button></div>
+</dialog>
+
+<script>
+const TOKEN = "__TOKEN__";
+const $ = (id) => document.getElementById(id);
+let state = null, editing = null;
+const esc = (s) => String(s ?? "").replace(/[<>&"]/g, c => ({"<":"&lt;",">":"&gt;","&":"&amp;",'"':"&quot;"}[c]));
+
+async function api(path, body){
+  const opt = {headers: {"X-Console": TOKEN}};
+  if (body !== undefined){
+    opt.method = "POST";
+    opt.headers["Content-Type"] = "application/json";
+    opt.body = JSON.stringify(body);
+  }
+  const r = await fetch(path, opt);
+  const text = await r.text();
+  if (!r.ok) throw new Error(text);
+  return text ? JSON.parse(text) : {};
+}
+
+const STATE = {running:"运行中", disabled:"已停用", stopped:"已停止", error:"配置有错"};
+const DOT = {running:"on", disabled:"off", stopped:"off", error:"err"};
+const fmtUp = (s) => {
+  if (!s) return "—";
+  s = Math.round(s);
+  if (s < 60) return s + "秒";
+  if (s < 3600) return Math.floor(s/60) + "分" + String(s%60).padStart(2,"0") + "秒";
+  return Math.floor(s/3600) + "时" + String(Math.floor(s%3600/60)).padStart(2,"0") + "分";
+};
+const fmtBytes = (n) => {
+  n = n || 0;
+  if (n < 1024) return n + " B";
+  if (n < 1048576) return (n/1024).toFixed(1) + " KB";
+  if (n < 1073741824) return (n/1048576).toFixed(1) + " MB";
+  return (n/1073741824).toFixed(2) + " GB";
+};
+
+function card(rt){
+  const s = rt.stats, img = rt.image;
+  const cell = (v, k) => `<div class="cell"><b>${v}</b><span>${k}</span></div>`;
+  const stats = rt.type === "tcp"
+    ? [cell(s.connections || 0, "连接"), cell(s.active || 0, "活跃"), cell(s.failed || 0, "连接失败"),
+       cell(fmtBytes(s.bytes_up), "上行"), cell(fmtBytes(s.bytes_down), "下行"), cell(fmtUp(rt.uptime), "已运行")]
+    : [cell(s.total, "请求"), cell(s.rejected, "被拒"), cell(s.images, "处理图片"),
+       cell(s.saved_tokens, "省下 token"), cell(fmtUp(rt.uptime), "已运行"), cell(img.on ? img.cap : "关", "图片上限")];
+  return `<section class="rule" data-id="${esc(rt.id)}">
+    <div class="top">
+      <span class="dot ${DOT[rt.state] || "off"}"></span>
+      <div style="flex:1;min-width:0">
+        <div class="name">${esc(rt.name || rt.id)}${rt.type === "tcp" ? '<span class="tag">TCP</span>' : ""}</div>
+        <div class="addr">${esc(rt.listen)}:${rt.port}<span class="arrow">→</span>${esc(rt.upstream)}</div>
+      </div>
+      <div class="acts">
+        <button data-act="toggle">${rt.enabled ? "停用" : "启用"}</button>
+        <button data-act="edit">编辑</button>
+        <button data-act="probe">检查</button>
+        <button class="danger" data-act="del">删除</button>
+      </div>
+    </div>
+    <div class="stats">${stats.join("")}</div>
+    ${rt.error ? `<div class="msg err" style="margin-top:12px">${esc(rt.error)}</div>` : ""}
+    <div class="probe hide"></div>
+  </section>`;
+}
+
+function render(){
+  const rules = state.rules || [];
+  $("list").innerHTML = rules.length ? rules.map(card).join("")
+    : `<div class="empty"><b>还没有规则</b>点右上角「新建规则」，先填一条试试</div>`;
+  const run = rules.filter(r => r.state === "running").length;
+  const bad = rules.filter(r => r.state === "error").length;
+  $("sum").className = "chip " + (bad ? "bad" : (run ? "ok" : ""));
+  $("sum").textContent = bad ? `${run}/${rules.length} 运行中 · ${bad} 条有错`
+                             : `${run}/${rules.length} 运行中`;
+  const cfg = state.config_path || "";
+  $("cfgpath").textContent = cfg.split(/[\\/]/).pop();
+  $("cfgpath").title = cfg;
+  $("foot").textContent = `控制台 http://${location.host}/ · 配置与日志在程序目录下 · 仅本机可访问`;
+  if (state.config_error){
+    $("list").insertAdjacentHTML("afterbegin", `<div class="msg err">${esc(state.config_error)}</div>`);
+  }
+}
+
+async function refresh(){
+  try {
+    state = await api("/api/state");
+    sessionStorage.removeItem("ferry-reloaded");
+    render();
+  } catch (e) {
+    const msg = String((e && e.message) || e);
+    // console token 每次启动都会变：服务重启后旧页面拿到 403，刷新一次即可恢复
+    if (/forbidden/i.test(msg) && !sessionStorage.getItem("ferry-reloaded")){
+      sessionStorage.setItem("ferry-reloaded", "1");
+      location.reload();
+      return;
+    }
+    $("sum").className = "chip bad";
+    $("sum").textContent = "控制台连接失败（服务可能已重启，按 F5 刷新）";
+  }
+}
+
+$("list").onclick = async (e) => {
+  const btn = e.target.closest("button"); if (!btn) return;
+  const sec = e.target.closest(".rule"); const id = sec?.dataset.id; if (!id) return;
+  const rt = state.rules.find(r => r.id === id); if (!rt) return;
+  const act = btn.dataset.act;
+  try {
+    if (act === "toggle"){ state = await api("/api/rule/toggle", {id, enabled: !rt.enabled}); render(); }
+    if (act === "del" && confirm(`删除规则「${rt.name || id}」？`)){ state = await api("/api/rule/delete", {id}); render(); }
+    if (act === "probe"){
+      const box = sec.querySelector(".probe");
+      box.classList.remove("hide"); box.innerHTML = `<div>检查中…</div>`;
+      const p = await api("/api/probe", {id});
+      box.innerHTML = Object.entries(p).map(([k, v]) =>
+        `<div><em>${k}</em>${esc(v.state)} ${esc(v.detail || "")}</div>`).join("");
+    }
+    if (act === "edit") openDialog(rt);
+  } catch (err) { alert("操作失败：" + err.message); }
+};
+
+function syncType(){
+  const http = $("f-type").value === "http";
+  $("http-opts").classList.toggle("hide", !http);
+  $("hint-upstream").textContent = http
+    ? "写完整地址，例如 http://127.0.0.1:18200"
+    : "写成 主机:端口，例如 192.168.1.20:22";
+}
+
+function openDialog(rt){
+  editing = rt ? JSON.parse(JSON.stringify(rt)) : null;
+  $("dlg-title").textContent = rt ? "编辑规则" : "新建规则";
+  $("err").classList.add("hide"); $("warn").classList.add("hide");
+  if (rt){
+    $("pick-type").classList.add("hide"); $("form").classList.remove("hide");
+    $("f-name").value = rt.name || ""; $("f-type").value = rt.type;
+    $("f-listen").value = rt.listen; $("f-port").value = rt.port;
+    $("f-upstream").value = rt.upstream;
+    $("f-img-on").value = rt.image.on ? "1" : "0";
+    $("f-cap").value = rt.image.cap; $("f-quality").value = rt.image.quality;
+    $("f-paths").value = (rt.image.paths || []).join(", ");
+    $("f-auth-on").value = rt.auth.on ? "1" : "0";
+    $("f-key").value = "";
+    $("hint-key").textContent = rt.auth.on
+      ? `现在有 ${rt.auth.key_count} 个密钥；留空不改，填了就替换`
+      : "现在不需要密钥";
+    $("f-notes").value = rt.notes || "";
+    syncType();
+  } else {
+    $("pick-type").classList.remove("hide"); $("form").classList.add("hide");
+  }
+  $("dlg").showModal();
+}
+
+function setMsg(el, list){
+  if (!list || !list.length){ el.classList.add("hide"); return; }
+  el.classList.remove("hide");
+  el.innerHTML = list.map(i => "· " + esc(i.message)).join("<br>");
+}
+
+$("f-type").onchange = syncType;
+$("pick-type").onclick = (e) => {
+  const b = e.target.closest("button[data-type]"); if (!b) return;
+  $("pick-type").classList.add("hide"); $("form").classList.remove("hide");
+  $("f-type").value = b.dataset.type;
+  if (b.dataset.type === "tcp") $("f-upstream").value = "";
+  syncType();
+};
+$("add").onclick = () => openDialog(null);
+$("cancel").onclick = () => $("dlg").close();
+$("f-gen").onclick = () => {
+  const b = new Uint8Array(16); crypto.getRandomValues(b);
+  $("f-key").value = Array.from(b).map(x => x.toString(16).padStart(2, "0")).join("");
+};
+
+// ---- 设置 -----------------------------------------------------------------
+function drawSettings(){
+  const st = state.settings || {};
+  $("s-auto").checked = !!st.autostart;
+  let note;
+  if (!st.autostart){
+    note = "未开启。开启后登录 Windows 时静默启动 ferry（在启动文件夹写入 ferry.vbs）";
+  } else if (st.autostart_match === false){
+    note = "已开启，但指向的是 " + (st.autostart_target || "（空）")
+         + "，不是当前程序（" + (st.current_exe || "") + "）。关掉再开一次即可改成指向当前 exe";
+  } else {
+    note = "已开启 —— " + (st.autostart_file || "");
+  }
+  $("s-auto-note").textContent = note;
+  $("s-auto-note").style.color = (st.autostart && st.autostart_match === false) ? "var(--warn)" : "";
+  $("s-logs").textContent = st.log_dir || "";
+  $("s-dir").textContent = st.app_dir || "";
+  $("s-cfg").textContent = st.config_path || "";
+  $("s-console").textContent = "http://127.0.0.1:" + ((state.console || {}).port || location.port) + "/ （仅本机可访问）";
+}
+$("gear").onclick = async () => {
+  try { state = await api("/api/state"); render(); } catch (e) {}
+  drawSettings();
+  $("settings").showModal();
+};
+$("s-close").onclick = () => $("settings").close();
+$("s-auto").onchange = async (e) => {
+  try {
+    const res = await api("/api/settings/autostart", {on: e.target.checked});
+    if (res.state) { state = res.state; render(); }
+    drawSettings();
+    if (!res.ok) alert(res.message || "设置失败");
+  } catch (err) { alert("设置失败：" + err.message); drawSettings(); }
+};
+$("s-open-logs").onclick = () => api("/api/open", {what: "logs"}).catch(e => alert(e.message));
+$("s-open-dir").onclick = () => api("/api/open", {what: "dir"}).catch(e => alert(e.message));
+
+$("all-on").onclick = async () => {
+  for (const r of state.rules.filter(x => !x.enabled))
+    state = await api("/api/rule/toggle", {id: r.id, enabled: true});
+  render();
+};
+$("all-off").onclick = async () => {
+  for (const r of state.rules.filter(x => x.enabled))
+    state = await api("/api/rule/toggle", {id: r.id, enabled: false});
+  render();
+};
+
+$("save").onclick = async () => {
+  const doc = {
+    id: editing?.id || "",
+    name: $("f-name").value.trim(),
+    type: $("f-type").value,
+    enabled: editing ? editing.enabled : true,
+    listen: $("f-listen").value,
+    port: parseInt($("f-port").value || "0", 10),
+    upstream: $("f-upstream").value.trim(),
+    image: {
+      on: $("f-img-on").value === "1",
+      mode: editing?.image?.mode || "auto",
+      paths: $("f-paths").value.split(",").map(s => s.trim()).filter(Boolean),
+      cap: parseInt($("f-cap").value || "1024", 10),
+      quality: parseInt($("f-quality").value || "92", 10),
+    },
+    auth: {on: $("f-auth-on").value === "1", keys: []},
+    notes: $("f-notes").value.trim(),
+  };
+  const typed = $("f-key").value.trim();
+  if (typed) doc.auth.keys = [typed];
+  else if (editing?.auth?.on) doc.keep_keys = true;
+  try {
+    const res = await api("/api/rule/save", doc);
+    if (res.errors?.length){ setMsg($("err"), res.errors); setMsg($("warn"), res.warnings); return; }
+    $("dlg").close();
+    state = res.state || (await api("/api/state"));
+    render();
+  } catch (err) { setMsg($("err"), [{message: err.message}]); }
+};
+
+refresh(); setInterval(refresh, 3000);
+</script>
+</body></html>

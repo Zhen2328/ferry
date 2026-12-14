@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+build/
+dist/
+*.spec
+
+logs/
+*.log
+*.pid
+req-dump.jsonl
+
+# 本地配置含真实密钥，只提交 rules.example.json
+rules.json

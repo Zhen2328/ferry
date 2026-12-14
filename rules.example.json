@@ -1,0 +1,94 @@
+{
+  "_comment": "ferry 规则表。hard 项不合规直接拒绝保存；probe 项只影响状态灯，不阻塞保存。",
+  "version": 1,
+
+  "manager": {
+    "console": {
+      "listen": "127.0.0.1",
+      "port": 18210,
+      "_note": "控制台端口同时充当单实例锁：bind 失败时先 GET /__whoami，是我们自己就打开浏览器，不是就报端口被占用。硬校验：不得与任何规则端口重复"
+    },
+    "tray": {
+      "enabled": true,
+      "close_to_tray": true,
+      "show_rule_menu": true,
+      "_note": "图标颜色=整体状态；右键菜单列出每条规则的启停；退出=先停所有规则再退出进程"
+    },
+    "autostart": {
+      "enabled": true,
+      "silent": true,
+      "_note": "enabled=写/删 Startup 快捷方式；silent=无窗口启动。控制台另外会核对快捷方式的指向是否还有效"
+    },
+    "logs": {
+      "dir": "logs",
+      "per_rule": true,
+      "keep_days": 14
+    },
+    "trash_lan_images_ms": 300,
+    "image_worker_threads": 2
+  },
+
+  "rules": [
+    {
+      "id": "llm-main",
+      "name": "本地 LLM",
+      "type": "http",
+      "enabled": true,
+      "listen": "0.0.0.0",
+      "port": 18201,
+      "upstream": "http://127.0.0.1:18200",
+
+      "image": {
+        "on": true,
+        "mode": "auto",
+        "paths": ["/v1/chat/completions", "/v1/messages", "/v1/responses"],
+        "cap": 1024,
+        "quality": 92
+      },
+
+      "auth": {
+        "on": true,
+        "keys": ["PASTE-YOUR-KEY-HERE"]
+      },
+
+      "notes": "0.0.0.0 = 手机和别的机器能连；手机端 API 密钥填上面这个"
+    },
+
+    {
+      "id": "web-internal",
+      "name": "内网 Web 服务",
+      "type": "http",
+      "enabled": false,
+      "listen": "127.0.0.1",
+      "port": 18203,
+      "upstream": "http://127.0.0.1:8080",
+
+      "image": {
+        "on": false,
+        "mode": "auto",
+        "paths": ["/v1/chat/completions"],
+        "cap": 1024,
+        "quality": 92
+      },
+
+      "auth": {
+        "on": false,
+        "keys": []
+      },
+
+      "notes": "普通 Web 服务：image.on=false 就完全不碰 body"
+    },
+
+    {
+      "id": "ssh-box",
+      "name": "SSH 转发（tcp）",
+      "type": "tcp",
+      "enabled": false,
+      "listen": "0.0.0.0",
+      "port": 18222,
+      "upstream": "192.168.1.20:22",
+
+      "notes": "tcp 规则没有 image / auth，纯管道。新建规则时 http/tcp 二选一；事后改 type 会停一下该条规则再起，image/auth 配置保留但不生效"
+    }
+  ]
+}
