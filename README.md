@@ -6,7 +6,7 @@
 
 ## 下载（免安装）
 
-不装 Python 也能用：到 [Releases](https://github.com/Zhen2328/ferry/releases) 下载 `ferry-0.2.4-win64.zip`，解压后双击 `ferry.exe`。
+不装 Python 也能用：到 [Releases](https://github.com/Zhen2328/ferry/releases) 下载 `ferry-0.2.3-win64.zip`，解压后双击 `ferry.exe`。
 
 - 包内是 PyInstaller onedir 产物，整个 `ferry` 目录拷到任意位置即可运行
 - 首次启动是空白配置（0 条规则、不开机自启），在控制台「新建规则」开始
