@@ -118,19 +118,21 @@ http 规则加 `tls` 就让**同一个监听端口**直接变成 HTTPS（该端�
 **内网服务怎么拿可信证书**：用免费 DuckDNS 子域名 + Let's Encrypt 的 DNS-01 验证，全程不用把端口暴露到公网。
 
 1. 在 https://www.duckdns.org 用 GitHub 登录，建子域名（如 `zhengli-llm`），把它的 current ip 手动改成**电脑的局域网 IP**（如 `192.168.3.71`），记下页面上的 token。`nslookup zhengli-llm.duckdns.org` 应返回该内网 IP。
-2. 下载 [lego](https://github.com/go-acme/lego/releases) 的 Windows amd64 单文件 exe（如 `C:\tools\lego\lego.exe`），用 DuckDNS 的 TXT 记录向 Let's Encrypt 申请证书（证书 90 天有效）：
+2. 下载 [lego](https://github.com/go-acme/lego/releases) 的 Windows amd64 单文件 exe（如 `C:\tools\lego\lego.exe`，示例按 v5.10.3），用 DuckDNS 的 TXT 记录向 Let's Encrypt 申请证书（证书 90 天有效）：
 
 ```bat
 set DUCKDNS_TOKEN=你的token
-C:\tools\lego\lego.exe --accept-tos --email 你的邮箱 --dns duckdns --domains zhengli-llm.duckdns.org --path C:\certs run
+C:\tools\lego\lego.exe run --accept-tos --email 你的邮箱 --dns duckdns --dns.resolvers 223.5.5.5:53 --domains zhengli-llm.duckdns.org --path C:\certs
 ```
 
-   证书和私钥会写到 `C:\certs\certificates\zhengli-llm.duckdns.org.crt` 和 `.key`（先练手可加 `--server https://acme-staging-v02.api.letsencrypt.org/directory`，成功后再去掉）。
-3. 自动续期：Windows 任务计划每 7 天跑一次 `renew`（lego 默认到期前约 1/3 才真正续期；实测 `renew` 时带上相同的 `--dns duckdns --domains ... --path ...` 和 `DUCKDNS_TOKEN`）：
+   证书和私钥会写到 `C:\certs\certificates\zhengli-llm.duckdns.org.crt` 和 `.key`（先练手可加 `--server https://acme-staging-v02.api.letsencrypt.org/directory`，成功后再去掉；注意 staging 留下的同名文件会让正式 `run` 误以为“未到期”，正式签发前把 `certificates\` 里那几个文件删掉，或加 `--renew-force`）。lego v5 把“签发”和“续期”合并成了一个 `run` 子命令——证书还没到期时它会自动跳过、不会重复申请，所以续期也是同一条命令。
+3. 自动续期：把同样的命令写进一个 `renew-cert.cmd`（可放在 `certs\` 下，用 `%~dp0` 定位自己，不依赖启动时的工作目录），由 Windows 任务计划每 7 天跑一次（如每天或每周）：
 
 ```bat
-C:\tools\lego\lego.exe --accept-tos --email 你的邮箱 --dns duckdns --domains zhengli-llm.duckdns.org --path C:\certs renew
+C:\tools\lego\lego.exe run --accept-tos --email 你的邮箱 --dns duckdns --dns.resolvers 223.5.5.5:53 --domains zhengli-llm.duckdns.org --path C:\certs
 ```
+
+   lego 默认在证书剩余约 1/3 有效期（约 30 天）时才真正续期，其余时候直接跳过；`--dns.resolvers` 指定 IPv4 递归 DNS，避免在没开 IPv6 的机器上 lego 用 Cloudflare 的 IPv6 DNS 做 TXT 传播检查而超时。想强制重签加 `--renew-force`。
 
 4. 规则里填好 `tls` 后保存，客户端（dsh-go、Chatbox 等）地址改成 `https://zhengli-llm.duckdns.org:18201/v1`。证书只认域名，用 `https://电脑IP:18201` 会报证书不匹配。域名解析到内网 IP，所以只有同一局域网 / 组网内能访问；若域名打不开而 `nslookup` 正常，检查路由器是否开了「DNS 重绑定保护」。
 
