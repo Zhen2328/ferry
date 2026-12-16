@@ -75,19 +75,34 @@ button.danger:hover{border-color:#f3c4c4;background:#fdf6f6}
 .empty b{display:block;color:var(--muted);font-size:14px;margin-bottom:4px}
 footer{max-width:940px;margin:0 auto;padding:0 22px;color:var(--faint);font-size:11.5px}
 
-dialog{border:0;border-radius:14px;padding:0;width:580px;max-width:94vw;
+dialog{border:0;border-radius:14px;padding:0;width:600px;max-width:94vw;
   box-shadow:0 24px 60px rgba(16,24,40,.22)}
 dialog::backdrop{background:rgba(23,26,32,.34);backdrop-filter:blur(2px)}
 .dlg-head{padding:15px 20px;border-bottom:1px solid var(--line);font-weight:600;font-size:14.5px}
-.dlg-body{padding:4px 20px 16px;max-height:72vh;overflow:auto}
+.dlg-body{padding:6px 18px 14px;max-height:74vh;overflow:auto}
 .dlg-foot{padding:12px 20px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:8px;background:#fcfcfd}
-label{display:block;font-size:12px;color:var(--muted);margin:13px 0 5px}
+label{display:block;font-size:12px;color:var(--muted);margin:11px 0 5px}
 input,select{width:100%;border:1px solid var(--line);border-radius:8px;padding:7px 10px;
   font:14px system-ui;background:#fff;color:var(--ink);outline:none}
 input:focus,select:focus{border-color:#a9c2f5;box-shadow:0 0 0 3px rgba(37,99,235,.12)}
 input.mono{font-family:ui-monospace,Consolas,monospace;font-size:13px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .note{color:var(--faint);font-size:11.5px;margin-top:5px}
+.sec{border:1px solid var(--line);border-radius:10px;padding:0 13px 13px;margin-top:10px;
+  background:#fff;transition:.15s}
+.sec.off{background:#fafbfc;border-color:var(--line2)}
+.sec-h{display:flex;align-items:center;gap:7px;padding:11px 0 3px}
+.sec-h b{font-size:13px;font-weight:600}
+.sec-h .sub{font-size:11px;color:var(--faint)}
+.sec-h .grow{flex:1}
+.sec.off .sec-b{opacity:.68}
+select.mini{width:auto;padding:4px 8px;font-size:12.5px;border-radius:7px}
+.row{display:flex;gap:8px;align-items:center;margin-top:9px}
+.row input{flex:1}
+input:disabled,select:disabled,button:disabled{background:#f2f4f7;color:var(--faint);
+  border-color:var(--line);cursor:not-allowed;box-shadow:none}
+button:disabled:hover{border-color:var(--line);background:#f2f4f7}
+.dlg-body .msg{margin:10px 0 0}
 .pick{display:flex;gap:10px;margin-top:8px}
 .pick button{flex:1;padding:15px 14px;text-align:left;line-height:1.45;border-radius:10px}
 .pick b{display:block;font-size:13.5px;margin-bottom:2px}
@@ -133,62 +148,84 @@ input.cb{width:18px;height:18px;padding:0;flex:none;accent-color:var(--accent);c
       </div>
     </div>
     <div id="form" class="hide">
-      <div class="two">
-        <div><label>名称</label><input id="f-name" placeholder="本地 LLM"></div>
-        <div><label>类型</label><select id="f-type">
-          <option value="http">HTTP 服务</option><option value="tcp">TCP 端口</option></select></div>
-      </div>
-      <div class="two">
-        <div><label>监听地址</label><select id="f-listen">
-          <option value="127.0.0.1">127.0.0.1（仅本机）</option>
-          <option value="0.0.0.0">0.0.0.0（局域网可见）</option></select></div>
-        <div><label>监听端口</label><input id="f-port" class="mono" placeholder="18201"></div>
-      </div>
-      <label>上游地址</label>
-      <input id="f-upstream" class="mono" placeholder="http://127.0.0.1:18200">
-      <div class="note" id="hint-upstream"></div>
-
-      <div id="http-opts">
-        <label>图片处理</label>
-        <div class="two">
-          <div><select id="f-img-on">
-            <option value="1">开启（超过上限就压小）</option>
-            <option value="0">关闭（原样透传）</option></select></div>
-          <div style="display:flex;gap:8px;align-items:center">
-            <input id="f-cap" class="mono" value="1024" title="上限（视觉 token）">
-            <input id="f-quality" class="mono" value="92" title="JPEG 质量">
+      <section class="sec">
+        <div class="sec-h"><b>转发</b><span class="sub">监听端口 → 上游</span></div>
+        <div class="sec-b">
+          <div class="two">
+            <div><label>名称</label><input id="f-name" placeholder="本地 LLM"></div>
+            <div><label>类型</label><select id="f-type">
+              <option value="http">HTTP 服务</option><option value="tcp">TCP 端口</option></select></div>
           </div>
+          <div class="two">
+            <div><label>监听地址</label><select id="f-listen">
+              <option value="127.0.0.1">127.0.0.1（仅本机）</option>
+              <option value="0.0.0.0">0.0.0.0（局域网可见）</option></select></div>
+            <div><label>监听端口</label><input id="f-port" class="mono" placeholder="18201"></div>
+          </div>
+          <label>上游地址</label>
+          <input id="f-upstream" class="mono" placeholder="http://127.0.0.1:18200">
+          <div class="note" id="hint-upstream"></div>
         </div>
-        <div class="note">上限按视觉 token 算（32×32 像素 = 1 个），必须是 32 的倍数；右边是 JPEG 质量 1–100</div>
-        <label>只在哪些路径上处理</label>
-        <input id="f-paths" class="mono" value="/v1/chat/completions, /v1/messages, /v1/responses">
-        <div class="note">其它路径原样透传；支持末尾 * 通配</div>
+      </section>
 
-        <label>API 密钥</label>
-        <div style="display:flex;gap:8px">
-          <select id="f-auth-on" style="width:auto">
+      <section class="sec" id="sec-image">
+        <div class="sec-h">
+          <b>图片处理</b><span class="sub">仅 HTTP 规则</span><span class="grow"></span>
+          <select id="f-img-on" class="mini">
+            <option value="1">开启</option>
+            <option value="0">关闭（原样透传）</option></select>
+        </div>
+        <div class="sec-b">
+          <div class="two">
+            <div><label>视觉 token 上限</label><input id="f-cap" class="mono" value="1024" title="上限（视觉 token）"></div>
+            <div><label>JPEG 质量（1–100）</label><input id="f-quality" class="mono" value="92" title="JPEG 质量"></div>
+          </div>
+          <div class="note">上限按视觉 token 算（32×32 像素 = 1 个），必须是 32 的倍数；超过上限才压小</div>
+          <label>只在哪些路径上处理</label>
+          <input id="f-paths" class="mono" value="/v1/chat/completions, /v1/messages, /v1/responses">
+          <div class="note">其它路径原样透传；支持末尾 * 通配</div>
+        </div>
+      </section>
+
+      <section class="sec" id="sec-auth">
+        <div class="sec-h">
+          <b>API 密钥</b><span class="sub">仅 HTTP 规则</span><span class="grow"></span>
+          <select id="f-auth-on" class="mini">
             <option value="1">需要密钥</option><option value="0">不需要</option></select>
-          <input id="f-key" class="mono" placeholder="留空则不改，填了就替换" style="flex:1">
-          <button id="f-gen" type="button">生成</button>
         </div>
-        <div class="note" id="hint-key"></div>
+        <div class="sec-b">
+          <div class="row">
+            <input id="f-key" class="mono" placeholder="留空则不改，填了就替换">
+            <button id="f-gen" type="button">生成</button>
+          </div>
+          <div class="note" id="hint-key"></div>
+        </div>
+      </section>
 
-        <label>HTTPS（给这个端口套 TLS 证书）</label>
-        <select id="f-tls-on">
-          <option value="0">关闭（明文 HTTP）</option>
-          <option value="1">开启（HTTPS）</option></select>
-        <div class="note hide" id="hint-tls"></div>
-        <div id="tls-fields" class="hide">
+      <section class="sec" id="sec-tls">
+        <div class="sec-h">
+          <b>HTTPS</b><span class="sub">仅 HTTP 规则 · 给这个端口套 TLS 证书</span><span class="grow"></span>
+          <select id="f-tls-on" class="mini">
+            <option value="0">关闭（明文 HTTP）</option>
+            <option value="1">开启（HTTPS）</option></select>
+        </div>
+        <div class="sec-b">
           <label>证书文件（.crt / .pem，需含中间证书）</label>
           <input id="f-tls-cert" class="mono" placeholder="C:\certs\certificates\example.duckdns.org.crt">
           <label>私钥文件（.key）</label>
           <input id="f-tls-key" class="mono" placeholder="C:\certs\certificates\example.duckdns.org.key">
-          <div class="note">开启后该端口只认 HTTPS，手机等客户端要改用 https://域名:端口；证书文件更新（续期）后新连接自动用新证书，不用重启。关闭 HTTPS 不会清空这里填的路径，下次开启可直接用</div>
+          <div class="note" id="hint-tls"></div>
+          <div class="note" id="tls-note-on">开启后该端口只认 HTTPS，手机等客户端要改用 https://域名:端口；证书文件更新（续期）后新连接自动用新证书，不用重启。关闭 HTTPS 不会清空这里填的路径</div>
         </div>
-      </div>
+      </section>
 
-      <label>备注</label>
-      <input id="f-notes" placeholder="可选">
+      <section class="sec">
+        <div class="sec-h"><b>备注</b><span class="sub">可选，只给自己看</span></div>
+        <div class="sec-b">
+          <input id="f-notes" placeholder="可选" style="margin-top:7px">
+        </div>
+      </section>
+
       <div id="err" class="msg err hide"></div>
       <div id="warn" class="msg warn hide"></div>
     </div>
@@ -385,24 +422,65 @@ $("list").onclick = async (e) => {
   } catch (err) { alert("操作失败：" + err.message); }
 };
 
-function syncTls(){
-  const on = $("f-tls-on").value === "1";
-  $("tls-fields").classList.toggle("hide", !on);
+const isHttp = () => $("f-type").value === "http";
+
+function syncForm(){
+  const http = isHttp();
+
+  // 图片处理
+  const imgOn = http && $("f-img-on").value === "1";
+  $("sec-image").classList.toggle("off", !imgOn);
+  $("f-img-on").disabled = !http;
+  for (const id of ["f-cap", "f-quality", "f-paths"]) $(id).disabled = !imgOn;
+
+  // API 密钥
+  const authOn = http && $("f-auth-on").value === "1";
+  $("sec-auth").classList.toggle("off", !authOn);
+  $("f-auth-on").disabled = !http;
+  $("f-key").disabled = !authOn;
+  $("f-gen").disabled = !authOn;
+  const n = editing?.auth?.key_count || 0;
+  let keyHint;
+  if (!http) keyHint = "仅 HTTP 规则可用；切回「HTTP 服务」后生效";
+  else if (authOn) keyHint = n > 0
+    ? `现在有 ${n} 个密钥；留空不改，填了就替换`
+    : "还没有密钥，点「生成」或自己填一个";
+  else keyHint = n > 0
+    ? `未启用：已保留 ${n} 个密钥，切到「需要密钥」后继续生效`
+    : "未启用：切到「需要密钥」后再填写或生成密钥";
+  $("hint-key").textContent = keyHint;
+
+  // HTTPS
+  const tlsOn = http && $("f-tls-on").value === "1";
+  $("sec-tls").classList.toggle("off", !tlsOn);
+  $("f-tls-on").disabled = !http;
+  $("f-tls-cert").disabled = !tlsOn;
+  $("f-tls-key").disabled = !tlsOn;
   const saved = $("f-tls-cert").value.trim() || $("f-tls-key").value.trim();
-  const hint = $("hint-tls");
-  if (hint){
-    hint.classList.toggle("hide", on || !saved);
-    hint.textContent = (on || !saved) ? "" : "已保留上次填写的证书/私钥路径，切回「开启」即可直接使用";
-  }
+  const tlsHint = $("hint-tls");
+  tlsHint.classList.toggle("hide", tlsOn);
+  tlsHint.textContent = !http ? "仅 HTTP 规则可用；切回「HTTP 服务」后生效"
+    : saved ? "未启用：已保留上次填写的证书/私钥路径，切到「开启」即可直接使用"
+            : "未启用：切到「开启」并填写证书与私钥路径后，该端口只接受 HTTPS";
+  $("tls-note-on").classList.toggle("hide", !tlsOn);
 }
 
 function syncType(){
-  const http = $("f-type").value === "http";
-  $("http-opts").classList.toggle("hide", !http);
-  $("hint-upstream").textContent = http
+  $("hint-upstream").textContent = isHttp()
     ? "写完整地址，例如 http://127.0.0.1:18200"
     : "写成 主机:端口，例如 192.168.1.20:22";
-  syncTls();
+  syncForm();
+}
+
+function resetForm(){
+  $("f-name").value = ""; $("f-type").value = "http";
+  $("f-listen").value = "127.0.0.1"; $("f-port").value = "";
+  $("f-upstream").value = "";
+  $("f-img-on").value = "1"; $("f-cap").value = 1024; $("f-quality").value = 92;
+  $("f-paths").value = "/v1/chat/completions, /v1/messages, /v1/responses";
+  $("f-auth-on").value = "1"; $("f-key").value = "";
+  $("f-tls-on").value = "0"; $("f-tls-cert").value = ""; $("f-tls-key").value = "";
+  $("f-notes").value = "";
 }
 
 function openDialog(rt){
@@ -419,15 +497,13 @@ function openDialog(rt){
     $("f-paths").value = (rt.image.paths || []).join(", ");
     $("f-auth-on").value = rt.auth.on ? "1" : "0";
     $("f-key").value = "";
-    $("hint-key").textContent = rt.auth.on
-      ? `现在有 ${rt.auth.key_count} 个密钥；留空不改，填了就替换`
-      : "现在不需要密钥";
     $("f-tls-on").value = rt.tls?.on ? "1" : "0";
     $("f-tls-cert").value = rt.tls?.cert || "";
     $("f-tls-key").value = rt.tls?.key || "";
     $("f-notes").value = rt.notes || "";
     syncType();
   } else {
+    resetForm();
     $("pick-type").classList.remove("hide"); $("form").classList.add("hide");
   }
   $("dlg").showModal();
@@ -440,7 +516,8 @@ function setMsg(el, list){
 }
 
 $("f-type").onchange = syncType;
-$("f-tls-on").onchange = syncTls;
+for (const id of ["f-img-on", "f-auth-on", "f-tls-on"]) $(id).onchange = syncForm;
+for (const id of ["f-key", "f-tls-cert", "f-tls-key"]) $(id).oninput = syncForm;
 $("pick-type").onclick = (e) => {
   const b = e.target.closest("button[data-type]"); if (!b) return;
   $("pick-type").classList.add("hide"); $("form").classList.remove("hide");
@@ -529,7 +606,7 @@ $("save").onclick = async () => {
   };
   const typed = $("f-key").value.trim();
   if (typed) doc.auth.keys = [typed];
-  else if (editing?.auth?.on) doc.keep_keys = true;
+  else if (editing?.id) doc.keep_keys = true;
   try {
     const res = await api("/api/rule/save", doc);
     if (res.errors?.length){ setMsg($("err"), res.errors); setMsg($("warn"), res.warnings); return; }
