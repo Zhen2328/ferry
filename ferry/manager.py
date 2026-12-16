@@ -47,6 +47,7 @@ class RuleRuntime:
                       "quality": self.rule.image.quality, "mode": self.rule.image.mode,
                       "paths": list(self.rule.image.paths)},
             "auth": {"on": self.rule.auth.on, "key_count": len(self.rule.auth.keys)},
+            "tls": {"on": self.rule.is_tls, "cert": self.rule.tls.cert, "key": self.rule.tls.key},
             "notes": self.rule.notes,
             "stats": self.server.stats.as_dict() if self.server else
                      {"total": 0, "rejected": 0, "images": 0, "saved_tokens": 0,
@@ -208,10 +209,12 @@ class Manager:
                     rt.rule = rule
                     self._start_rule(rt)
                 else:
-                    # running: only a bind/type change needs a restart
+                    # running: only a bind/type/TLS change needs a restart
                     old = rt.rule
-                    if (old.listen, old.port, old.type) != (rule.listen, rule.port, rule.type):
-                        self.say("规则 %s 端口/类型变化，重启" % rid)
+                    if ((old.listen, old.port, old.type) != (rule.listen, rule.port, rule.type)
+                            or (old.tls.on, old.tls.cert, old.tls.key)
+                            != (rule.tls.on, rule.tls.cert, rule.tls.key)):
+                        self.say("规则 %s 端口/类型/HTTPS 变化，重启" % rid)
                         self._stop_rule(rt)
                         rt.rule = rule
                         self._start_rule(rt)
@@ -229,7 +232,8 @@ class Manager:
             if rule.type == "tcp":
                 rt.server = TcpServer(rule, log_dir=self.rule_log_dir())
             else:
-                rt.server = RuleServer(rule, ForwardHandler, self.rule_log_dir())
+                rt.server = RuleServer(rule, ForwardHandler, self.rule_log_dir(),
+                                       base_dir=os.path.dirname(self.config_path))
         except OSError as exc:
             code = getattr(exc, "winerror", None) or exc.errno
             rt.state = "error"
@@ -239,8 +243,9 @@ class Manager:
             return
         rt.thread = rt.server.serve_in_thread()
         rt.state, rt.error, rt.started_at = "running", "", time.time()
-        self.say("规则 %s 已启动 %s:%d → %s"
-                 % (rule.id, rule.listen, rule.port, rule.upstream))
+        self.say("规则 %s 已启动 %s %s:%d → %s"
+                 % (rule.id, "HTTPS" if rule.is_tls else rule.type, rule.listen, rule.port,
+                    rule.upstream))
 
     def _stop_rule(self, rt: RuleRuntime):
         if rt.server:

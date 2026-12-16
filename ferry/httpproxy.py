@@ -10,6 +10,7 @@ import hmac
 import json
 import os
 import socket
+import ssl
 import threading
 import time
 import urllib.error
@@ -18,9 +19,11 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from . import imageproc
+from .rules import resolve_path
 
 KEY_HEADERS = ("authorization", "x-api-key", "api-key")
 KEY_QUERY = ("api_key", "apikey", "key", "token")
+TLS_HANDSHAKE_TIMEOUT = 10.0     # seconds a client may take to finish the TLS handshake
 
 
 # --------------------------------------------------------------------------- #
@@ -87,12 +90,93 @@ class RuleServer(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = False
 
-    def __init__(self, rule, handler_cls, log_dir: str | None = None):
+    def __init__(self, rule, handler_cls, log_dir: str | None = None, base_dir: str = ""):
         self.rule = rule
         self.stats = RuleStats()
         self.log_dir = log_dir
+        self.base_dir = base_dir            # relative cert/key paths resolve here
         self._stopped = threading.Event()
+        self._tls_lock = threading.Lock()
+        self._ssl_context: ssl.SSLContext | None = None
+        self._ssl_stamp: tuple | None = None
+        self._tls_error = ""
+        if rule.is_tls and self._ssl_context_for_connection() is None:
+            raise OSError("HTTPS 证书加载失败：%s" % (self._tls_error or "未知错误"))
         super().__init__((rule.listen, rule.port), handler_cls)
+
+    # ---- TLS -----------------------------------------------------------------
+    def _tls_files(self) -> tuple[str, str]:
+        return (resolve_path(self.rule.tls.cert, self.base_dir),
+                resolve_path(self.rule.tls.key, self.base_dir))
+
+    def _ssl_context_for_connection(self) -> ssl.SSLContext | None:
+        """Current SSLContext for a TLS rule, reloading it when files changed.
+
+        lego rewrites the .crt/.key in place when renewing; comparing mtime+size
+        on every new connection means a renewed cert goes live without a restart.
+        If the files are unreadable mid-renewal the previous context stays in use.
+        """
+        if not self.rule.is_tls:
+            return None
+        cert, key = self._tls_files()
+        try:
+            st_cert, st_key = os.stat(cert), os.stat(key)
+        except OSError as exc:
+            self._tls_error = "找不到证书/私钥文件：%s" % exc
+            self.log("tls: %s" % self._tls_error)
+            with self._tls_lock:
+                return self._ssl_context
+        stamp = (cert, key, st_cert.st_mtime_ns, st_cert.st_size,
+                 st_key.st_mtime_ns, st_key.st_size)
+        with self._tls_lock:
+            if self._ssl_context is not None and stamp == self._ssl_stamp:
+                return self._ssl_context
+            try:
+                ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+                ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+                ctx.load_cert_chain(certfile=cert, keyfile=key)
+            except (ssl.SSLError, OSError) as exc:
+                self._tls_error = str(exc)
+                self.log("tls: 证书加载失败（沿用旧证书）：%s" % exc)
+                return self._ssl_context
+            first = self._ssl_context is None
+            self._ssl_context, self._ssl_stamp, self._tls_error = ctx, stamp, ""
+            self.log("tls: %s证书 %s" % ("已加载" if first else "检测到更新，已重载", cert))
+            return ctx
+
+    def process_request_thread(self, request, client_address):
+        """Same flow as ThreadingMixIn, with the TLS handshake done here (worker
+        thread, timeout-bounded) so a non-TLS or stalled client can never block
+        the accept loop."""
+        if self.rule.is_tls:
+            ctx = self._ssl_context_for_connection()
+            if ctx is None:
+                self.log("tls: 没有可用证书，拒绝连接 %s" % client_address[0])
+                try:
+                    request.close()
+                except OSError:
+                    pass
+                return
+            try:
+                request.settimeout(TLS_HANDSHAKE_TIMEOUT)
+                request = ctx.wrap_socket(request, server_side=True)
+                request.settimeout(None)
+            except (ssl.SSLError, OSError) as exc:
+                self.log("tls: 握手失败 %s: %s" % (client_address[0], exc))
+                try:
+                    request.close()
+                except OSError:
+                    pass
+                return
+        try:
+            self.finish_request(request, client_address)
+        except Exception as exc:            # broken pipe, reset, ... keep the rule alive
+            self.log("conn: %s %s: %s" % (client_address[0], type(exc).__name__, exc))
+        finally:
+            try:
+                self.shutdown_request(request)
+            except Exception:
+                pass
 
     def server_bind(self):
         if os.name == "nt":

@@ -172,6 +172,18 @@ input.cb{width:18px;height:18px;padding:0;flex:none;accent-color:var(--accent);c
           <button id="f-gen" type="button">生成</button>
         </div>
         <div class="note" id="hint-key"></div>
+
+        <label>HTTPS（给这个端口套 TLS 证书）</label>
+        <select id="f-tls-on">
+          <option value="0">关闭（明文 HTTP）</option>
+          <option value="1">开启（HTTPS）</option></select>
+        <div id="tls-fields" class="hide">
+          <label>证书文件（.crt / .pem，需含中间证书）</label>
+          <input id="f-tls-cert" class="mono" placeholder="C:\certs\certificates\example.duckdns.org.crt">
+          <label>私钥文件（.key）</label>
+          <input id="f-tls-key" class="mono" placeholder="C:\certs\certificates\example.duckdns.org.key">
+          <div class="note">开启后该端口只认 HTTPS，手机等客户端要改用 https://域名:端口；证书文件更新（续期）后新连接自动用新证书，不用重启</div>
+        </div>
       </div>
 
       <label>备注</label>
@@ -297,7 +309,7 @@ function card(rt){
     <div class="top">
       <span class="dot ${DOT[rt.state] || "off"}"></span>
       <div style="flex:1;min-width:0">
-        <div class="name">${esc(rt.name || rt.id)}${rt.type === "tcp" ? '<span class="tag">TCP</span>' : ""}</div>
+        <div class="name">${esc(rt.name || rt.id)}${rt.type === "tcp" ? '<span class="tag">TCP</span>' : ""}${rt.tls?.on ? '<span class="tag">HTTPS</span>' : ""}</div>
         <div class="addr">${esc(rt.listen)}:${rt.port}<span class="arrow">→</span>${esc(rt.upstream)}</div>
       </div>
       <div class="acts">
@@ -372,12 +384,17 @@ $("list").onclick = async (e) => {
   } catch (err) { alert("操作失败：" + err.message); }
 };
 
+function syncTls(){
+  $("tls-fields").classList.toggle("hide", $("f-tls-on").value !== "1");
+}
+
 function syncType(){
   const http = $("f-type").value === "http";
   $("http-opts").classList.toggle("hide", !http);
   $("hint-upstream").textContent = http
     ? "写完整地址，例如 http://127.0.0.1:18200"
     : "写成 主机:端口，例如 192.168.1.20:22";
+  syncTls();
 }
 
 function openDialog(rt){
@@ -397,6 +414,9 @@ function openDialog(rt){
     $("hint-key").textContent = rt.auth.on
       ? `现在有 ${rt.auth.key_count} 个密钥；留空不改，填了就替换`
       : "现在不需要密钥";
+    $("f-tls-on").value = rt.tls?.on ? "1" : "0";
+    $("f-tls-cert").value = rt.tls?.cert || "";
+    $("f-tls-key").value = rt.tls?.key || "";
     $("f-notes").value = rt.notes || "";
     syncType();
   } else {
@@ -412,6 +432,7 @@ function setMsg(el, list){
 }
 
 $("f-type").onchange = syncType;
+$("f-tls-on").onchange = syncTls;
 $("pick-type").onclick = (e) => {
   const b = e.target.closest("button[data-type]"); if (!b) return;
   $("pick-type").classList.add("hide"); $("form").classList.remove("hide");
@@ -491,6 +512,9 @@ $("save").onclick = async () => {
       quality: parseInt($("f-quality").value || "92", 10),
     },
     auth: {on: $("f-auth-on").value === "1", keys: []},
+    tls: ($("f-type").value === "http" && $("f-tls-on").value === "1")
+      ? {on: true, cert: $("f-tls-cert").value.trim(), key: $("f-tls-key").value.trim()}
+      : {on: false, cert: "", key: ""},
     notes: $("f-notes").value.trim(),
   };
   const typed = $("f-key").value.trim();

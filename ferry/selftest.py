@@ -58,6 +58,18 @@ def cases() -> list[tuple[str, Rule, list[Rule], str]]:
         ("未知类型",                base(type="quic"),                    [], "http 或 tcp"),
         ("名称为空",                base(name=""),                        [], "自动命名"),
         ("局域网可见提示",          base(listen="0.0.0.0"),               [], "局域网可见"),
+        ("HTTPS 没填证书",          base(tls={"on": True}),               [], "没填证书文件"),
+        ("HTTPS 没填私钥",          base(tls={"on": True, "cert": __file__}), [], "没填私钥文件"),
+        ("HTTPS 证书文件不存在",    base(tls={"on": True, "cert": "C:/__nope__/a.crt",
+                                               "key": "C:/__nope__/a.key"}), [], "找不到证书文件"),
+        ("HTTPS 私钥文件不存在",    base(tls={"on": True, "cert": __file__,
+                                               "key": "C:/__nope__/a.key"}), [], "找不到私钥文件"),
+        ("HTTPS 证书不是 PEM",      base(tls={"on": True, "cert": __file__, "key": __file__}), [], "加载失败"),
+        ("HTTPS 省略 on 也生效",    base(tls={"cert": "C:/__nope__/a.crt",
+                                               "key": "C:/__nope__/a.key"}), [], "找不到证书文件"),
+        ("HTTPS 填了但没开",        base(tls={"on": False, "cert": "x", "key": "y"}), [], "不会生效"),
+        ("TCP 规则开 HTTPS",        base(type="tcp", upstream="127.0.0.1:22",
+                                         tls={"on": True, "cert": "x", "key": "y"}), [], "只有 HTTP"),
     ]
 
 

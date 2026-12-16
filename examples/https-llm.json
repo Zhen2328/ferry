@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "manager": {
+    "console": {
+      "listen": "127.0.0.1",
+      "port": 18210
+    },
+    "tray": {
+      "enabled": true,
+      "close_to_tray": true,
+      "show_rule_menu": true
+    }
+  },
+  "rules": [
+    {
+      "id": "llm-https",
+      "name": "本地 LLM（HTTPS）",
+      "type": "http",
+      "enabled": true,
+      "listen": "0.0.0.0",
+      "port": 18201,
+      "upstream": "http://127.0.0.1:18200",
+      "tls": {
+        "on": true,
+        "cert": "C:\\certs\\certificates\\zhengli-llm.duckdns.org.crt",
+        "key": "C:\\certs\\certificates\\zhengli-llm.duckdns.org.key"
+      },
+      "image": {
+        "on": true,
+        "mode": "auto",
+        "cap": 1024,
+        "quality": 92,
+        "paths": [
+          "/v1/chat/completions",
+          "/v1/messages",
+          "/v1/responses"
+        ]
+      },
+      "auth": {
+        "on": true,
+        "keys": [
+          "PASTE-YOUR-KEY-HERE"
+        ]
+      },
+      "notes": "证书和私钥路径换成自己的；客户端填 https://zhengli-llm.duckdns.org:18201/v1（证书只认域名，不能用 IP）。证书续期后新连接自动用新证书，不用重启 ferry。先在 DuckDNS 建子域名并把 A 记录指到电脑的局域网 IP，再用 lego 走 DNS-01 签证书（步骤见 README「给端口加 HTTPS」）"
+    }
+  ]
+}

@@ -1,12 +1,12 @@
 # 渡口 · ferry
 
-规则驱动的本地端口转发器。一条「转发规则」= 监听端口 → 上游地址 + 可选处理器（图片压缩 / 密钥鉴权），同时支持 HTTP 与纯 TCP。
+规则驱动的本地端口转发器。一条「转发规则」= 监听端口 → 上游地址 + 可选处理器（图片压缩 / 密钥鉴权 / HTTPS 证书终端），同时支持 HTTP 与纯 TCP。
 
 一个进程内跑所有规则、控制台和托盘图标；进程退出，端口全部释放，不会留下孤儿进程。
 
 ## 下载（免安装）
 
-不装 Python 也能用：到 [Releases](https://github.com/Zhen2328/ferry/releases) 下载 `ferry-0.2.4-win64.zip`，解压后双击 `ferry.exe`。
+不装 Python 也能用：到 [Releases](https://github.com/Zhen2328/ferry/releases) 下载 `ferry-0.2.5-win64.zip`，解压后双击 `ferry.exe`。
 
 - 包内是 PyInstaller onedir 产物，整个 `ferry` 目录拷到任意位置即可运行
 - 首次启动是空白配置（0 条规则、不开机自启），在控制台「新建规则」开始
@@ -17,6 +17,7 @@
 - **多规则**：任意条 HTTP / TCP 规则，端口、上游、启停各自独立
 - **图片压缩**：按视觉 token 上限缩放请求体里的图片（默认 1024 token），只对命中白名单路径的请求生效，其余原样透传
 - **每规则密钥**：可单独开关，支持 `Authorization: Bearer`、`x-api-key`、`?api_key=`
+- **每规则 HTTPS**：给 http 规则配 `tls`（cert/key）即可让该端口直接提供 HTTPS（TLS 1.2+），证书文件更新（续期）后新连接自动用新证书，不用重启；控制台里也能开关和填路径
 - **控制台**：`http://127.0.0.1:18210/` 规则列表、状态灯、实时计数、编辑校验、密钥生成、设置
 - **控制台复用**：页面开着时，重复双击 exe / 点托盘「打开控制台」会让已打开的页面闪一下（标题来回跳、左上角高亮）并**把窗口提到最前**（最小化也会还原），不再叠新标签；没开或找不到窗口时，开一个独立控制台窗口（Edge/Chrome `--app` 模式，无标签栏，标题固定是「渡口 · 控制台」）
 - **托盘图标**：颜色表示整体状态，右键可直接启停单条规则、开关开机自启、退出
@@ -97,21 +98,61 @@ ssh -p 18222 用户名@127.0.0.1
 
 想让同网段也能用就把 `listen` 改 `0.0.0.0` 并放行对应端口。这条管道不加密，安全性由上游协议自己负责（SSH/HTTPS 没问题，裸 MySQL 建议只绑本机）。
 
-### 4. 只压图，其余原样透传
+### 4. 给端口加 HTTPS —— `examples/https-llm.json`
+
+http 规则加 `tls` 就让**同一个监听端口**直接变成 HTTPS（该端口只认 HTTPS，客户端要改用 `https://`；防火墙端口不用变）。控制台「编辑规则」里也有对应的 HTTPS 开关和证书/私钥路径。
+
+```json
+"tls": {
+  "on": true,
+  "cert": "C:\\certs\\certificates\\zhengli-llm.duckdns.org.crt",
+  "key": "C:\\certs\\certificates\\zhengli-llm.duckdns.org.key"
+}
+```
+
+- `cert` 用含中间证书的 fullchain（lego 生成的 `.crt` 就是），`key` 是私钥；`on` 省略时只要填了 cert/key 也视为开启
+- `cert`/`key` 支持 `%ENV%` 变量；相对路径按 `rules.json` 所在目录解析
+- 保存时校验文件存在且能加载；证书已过期或 14 天内过期会给警告（不拦保存）
+- 续期后文件一变，新连接自动用新证书（比较 mtime/size），旧连接不受影响；文件短暂缺失时沿用旧证书
+
+**内网服务怎么拿可信证书**：用免费 DuckDNS 子域名 + Let's Encrypt 的 DNS-01 验证，全程不用把端口暴露到公网。
+
+1. 在 https://www.duckdns.org 用 GitHub 登录，建子域名（如 `zhengli-llm`），把它的 current ip 手动改成**电脑的局域网 IP**（如 `192.168.3.71`），记下页面上的 token。`nslookup zhengli-llm.duckdns.org` 应返回该内网 IP。
+2. 下载 [lego](https://github.com/go-acme/lego/releases) 的 Windows amd64 单文件 exe（如 `C:\tools\lego\lego.exe`），用 DuckDNS 的 TXT 记录向 Let's Encrypt 申请证书（证书 90 天有效）：
+
+```bat
+set DUCKDNS_TOKEN=你的token
+C:\tools\lego\lego.exe --accept-tos --email 你的邮箱 --dns duckdns --domains zhengli-llm.duckdns.org --path C:\certs run
+```
+
+   证书和私钥会写到 `C:\certs\certificates\zhengli-llm.duckdns.org.crt` 和 `.key`（先练手可加 `--server https://acme-staging-v02.api.letsencrypt.org/directory`，成功后再去掉）。
+3. 自动续期：Windows 任务计划每 7 天跑一次 `renew`（lego 默认到期前约 1/3 才真正续期；实测 `renew` 时带上相同的 `--dns duckdns --domains ... --path ...` 和 `DUCKDNS_TOKEN`）：
+
+```bat
+C:\tools\lego\lego.exe --accept-tos --email 你的邮箱 --dns duckdns --domains zhengli-llm.duckdns.org --path C:\certs renew
+```
+
+4. 规则里填好 `tls` 后保存，客户端（dsh-go、Chatbox 等）地址改成 `https://zhengli-llm.duckdns.org:18201/v1`。证书只认域名，用 `https://电脑IP:18201` 会报证书不匹配。域名解析到内网 IP，所以只有同一局域网 / 组网内能访问；若域名打不开而 `nslookup` 正常，检查路由器是否开了「DNS 重绑定保护」。
+
+常见坑：路由器不要做 18201 的端口映射（本方案不需要公网入站）；DuckDNS 的 IP 别留成宽带公网 IP；域名换了或电脑局域网 IP 变了，记得改 DuckDNS 并重新 `run` 一次（`--path` 相同会覆盖旧证书）；以后要接星空组网（如 `192.168.188.2`），再建一个子域名指过去，`--domains` 写两个域名签在同一张证书里即可。
+
+### 5. 只压图，其余原样透传
 
 `image.mode` 用 `auto`：只有命中 `image.paths` 白名单、`Content-Type: application/json`、而且请求里真的有图片时才处理，其他请求（含流式 SSE）字节级原样转发。同一个端口不需要第二条规则。
 
-### 5. 改密钥 / 临时关掉某条
+### 6. 改密钥 / 临时关掉某条
 
 控制台改完保存即时生效，只改 `cap` 或密钥不会重启规则、正在跑的连接不断。临时不用某条规则，在托盘右键菜单或控制台点一下启停即可，不用删配置。
 
-### 6. 几个常见的坑
+### 7. 几个常见的坑
 
 - 控制台端口（默认 `18210`）同时是单实例锁，**不能和任何规则端口重复**
 - `image.cap` 必须是 32 的倍数（32×32 像素 = 1 token），且 ≥ 32
 - `auth.on = true` 但 `keys` 为空，保存会被直接拒绝
 - TCP 规则的上游写成 `http://host:port` 会被拒绝
 - 同一进程里两条规则不能抢同一个端口
+- `tls` 只支持 http 规则；开 HTTPS 后该端口不再接受明文 HTTP，原来的 `http://` 客户端要改成 `https://`（想两者都要就再开一条 http 规则换端口）
+- 证书/私钥填错、文件不存在或无法加载会被拒绝保存并指出原因
 
 ## 配置
 
@@ -147,6 +188,8 @@ ssh -p 18222 用户名@127.0.0.1
 | `image.mode` | `auto`（路径 + JSON + 真有图片才处理）/ `always` / `off` |
 | `image.paths` | 只有这些路径才尝试处理，支持 `*` 通配 |
 | `auth.keys` | 该规则允许的密钥列表，留空且 `auth.on=true` 会被拒绝保存 |
+| `tls.on` | 是否在该监听端口终结 TLS（HTTPS）；省略时填了 cert/key 即视为开启 |
+| `tls.cert` / `tls.key` | 证书（含中间证书的 PEM）与私钥（PEM）路径 |
 | `enabled` | 单条启停，不用删配置 |
 
 控制台端口（默认 18210）同时充当单实例锁：第二次启动会检测到已有实例，同路径则打开控制台，不同路径会弹提示框并退出。
@@ -154,6 +197,7 @@ ssh -p 18222 用户名@127.0.0.1
 ## 安全
 
 - 控制台只监听 `127.0.0.1`，并校验随机 token（`X-Console`），外部网页无法驱动
+- 开启 HTTPS 后，直连端口的流量全程加密；规则密钥不会在局域网中以明文传输（仍建议配合 `auth.on=true`）
 - 规则密钥只存在本地 `rules.json`，本仓库不含任何真实密钥
 - `rules.json`、`logs/` 已加入 `.gitignore`，不要提交
 
@@ -173,14 +217,14 @@ ferry/            核心包（规则、代理、TCP、图片、控制台、托�
 console.html      控制台页面（外置，改样式不用重新打包）
 run.py            PyInstaller 入口
 rules.example.json
-examples/         常见用法配置（局域网 LLM、共享服务、内网 TCP）
+examples/         常见用法配置（局域网 LLM、共享服务、内网 TCP、HTTPS LLM）
 tools/make-icon.py
 build.cmd
 ```
 
 ## 版本
 
-当前 `0.2.4`。
+当前 `0.2.5`。
 
 ## 许可
 

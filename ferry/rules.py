@@ -14,6 +14,7 @@ import ipaddress
 import json
 import os
 import re
+import ssl
 import time
 import urllib.parse
 from dataclasses import dataclass, field, asdict
@@ -64,6 +65,34 @@ class AuthOpts:
         )
 
 
+@dataclass
+class TlsOpts:
+    """HTTPS on the listening port (http rules only).
+
+    tls.on may be omitted in hand written rules.json: having a cert or key is
+    enough to turn it on. The console always writes "on" explicitly.
+    """
+    on: bool = False
+    cert: str = ""          # PEM chain (leaf + intermediates), e.g. lego's .crt
+    key: str = ""           # PEM private key, e.g. lego's .key
+
+    @classmethod
+    def from_dict(cls, d: Any) -> "TlsOpts":
+        d = d or {}
+        cert = str(d.get("cert") or "").strip()
+        key = str(d.get("key") or "").strip()
+        on = bool(d.get("on", bool(cert or key)))
+        return cls(on=on, cert=cert, key=key)
+
+
+def resolve_path(path: str, base_dir: str = "") -> str:
+    """Expand %VARS% / ~ and resolve relative paths against base_dir."""
+    p = os.path.expandvars(os.path.expanduser((path or "").strip()))
+    if p and base_dir and not os.path.isabs(p):
+        p = os.path.join(base_dir, p)
+    return p
+
+
 def _int(value: Any, default: int) -> int:
     try:
         return int(value)
@@ -85,6 +114,7 @@ class Rule:
     upstream: str = ""
     image: ImageOpts = field(default_factory=ImageOpts)
     auth: AuthOpts = field(default_factory=AuthOpts)
+    tls: TlsOpts = field(default_factory=TlsOpts)
     notes: str = ""
 
     # ---- (de)serialisation -------------------------------------------------
@@ -101,6 +131,7 @@ class Rule:
             upstream=str(d.get("upstream") or "").strip(),
             image=ImageOpts.from_dict(d.get("image")),
             auth=AuthOpts.from_dict(d.get("auth")),
+            tls=TlsOpts.from_dict(d.get("tls")),
             notes=str(d.get("notes") or "").strip(),
         )
 
@@ -111,12 +142,19 @@ class Rule:
             # switching back to http restores them, just do not emit them twice
             d["image"] = asdict(self.image)
             d["auth"] = asdict(self.auth)
+        if not self.tls.on:
+            d.pop("tls", None)          # keep plain-HTTP rules.json clean
         return d
 
     # ---- derived -----------------------------------------------------------
     @property
     def is_http(self) -> bool:
         return self.type == "http"
+
+    @property
+    def is_tls(self) -> bool:
+        """This rule terminates TLS on its listening port."""
+        return self.is_http and self.tls.on
 
     @property
     def bind(self) -> tuple[str, int]:
@@ -172,10 +210,54 @@ def _addr_clash(a: Rule, b: Rule) -> bool:
 # --------------------------------------------------------------------------- #
 # validation                                                                   #
 # --------------------------------------------------------------------------- #
+def _tls_issues(tls: TlsOpts, base_dir: str = "") -> list[Issue]:
+    """Hard checks for cert/key, plus a soft expiry warning."""
+    out: list[Issue] = []
+    cert = resolve_path(tls.cert, base_dir)
+    key = resolve_path(tls.key, base_dir)
+    if not cert:
+        out.append(Issue("error", "tls.cert", "启用了 HTTPS，但没填证书文件"))
+    elif not os.path.isfile(cert):
+        out.append(Issue("error", "tls.cert", "找不到证书文件：%s" % cert))
+    if not key:
+        out.append(Issue("error", "tls.key", "启用了 HTTPS，但没填私钥文件"))
+    elif not os.path.isfile(key):
+        out.append(Issue("error", "tls.key", "找不到私钥文件：%s" % key))
+    if out:
+        return out
+    try:
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        ctx.load_cert_chain(certfile=cert, keyfile=key)
+    except (ssl.SSLError, OSError) as exc:
+        out.append(Issue("error", "tls", "证书/私钥加载失败：%s" % exc))
+        return out
+    # soft check: expiry (private CPython helper, skip silently when absent)
+    decode = getattr(getattr(ssl, "_ssl", None), "_test_decode_cert", None)
+    if decode is not None:
+        try:
+            info = decode(cert)
+            not_after = info.get("notAfter")
+            if not_after:
+                left_days = (ssl.cert_time_to_seconds(not_after) - time.time()) / 86400.0
+                if left_days < 0:
+                    out.append(Issue("warn", "tls.cert",
+                                     "证书已经过期 %.0f 天，检查续期任务" % -left_days))
+                elif left_days < 14:
+                    out.append(Issue("warn", "tls.cert",
+                                     "证书 %d 天后过期，确认续期任务在跑" % int(left_days)))
+        except Exception:
+            pass
+    return out
+
+
+# --------------------------------------------------------------------------- #
+# validation                                                                   #
+# --------------------------------------------------------------------------- #
 def validate(rule: Rule,
              siblings: Iterable[Rule] = (),
              console_port: int = 0,
-             console_listen: str = "127.0.0.1") -> list[Issue]:
+             console_listen: str = "127.0.0.1",
+             base_dir: str = "") -> list[Issue]:
     """Hard checks. Errors block saving, warnings only decorate the form."""
     out: list[Issue] = []
     err = lambda f, m: out.append(Issue("error", f, m))
@@ -276,6 +358,15 @@ def validate(rule: Rule,
             if shared:
                 err("auth", "密钥与规则「%s」重复：%s…" % (other.name or other.id, sorted(shared)[0][:8]))
 
+    # ---- tls (http only) ---------------------------------------------------
+    if rule.tls.on:
+        if not rule.is_http:
+            err("tls", "只有 HTTP 规则才能启用 HTTPS")
+        else:
+            out.extend(_tls_issues(rule.tls, base_dir))
+    elif rule.tls.cert or rule.tls.key:
+        warn("tls", "填了证书/私钥但 HTTPS 没开，证书不会生效（把 tls.on 设为 true）")
+
     return out
 
 
@@ -354,12 +445,16 @@ class Ruleset:
     def console_listen(self) -> str:
         return str((self.manager.get("console") or {}).get("listen") or "127.0.0.1")
 
+    def base_dir(self) -> str:
+        return os.path.dirname(self.path)
+
     def validate_all(self) -> dict[str, list[dict]]:
         cp, cl = self.console_port(), self.console_listen()
-        return {r.id: [i.as_dict() for i in validate(r, self.rules, cp, cl)] for r in self.rules}
+        bd = self.base_dir()
+        return {r.id: [i.as_dict() for i in validate(r, self.rules, cp, cl, bd)] for r in self.rules}
 
     def check(self, rule: Rule) -> list[Issue]:
-        return validate(rule, self.rules, self.console_port(), self.console_listen())
+        return validate(rule, self.rules, self.console_port(), self.console_listen(), self.base_dir())
 
     # ---- ids --------------------------------------------------------------
     def new_id(self, name: str = "") -> str:
