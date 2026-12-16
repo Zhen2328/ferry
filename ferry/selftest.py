@@ -67,7 +67,8 @@ def cases() -> list[tuple[str, Rule, list[Rule], str]]:
         ("HTTPS 证书不是 PEM",      base(tls={"on": True, "cert": __file__, "key": __file__}), [], "加载失败"),
         ("HTTPS 省略 on 也生效",    base(tls={"cert": "C:/__nope__/a.crt",
                                                "key": "C:/__nope__/a.key"}), [], "找不到证书文件"),
-        ("HTTPS 填了但没开",        base(tls={"on": False, "cert": "x", "key": "y"}), [], "不会生效"),
+        ("HTTPS 关闭时保留路径",    base(tls={"on": False, "cert": "C:/certs/a.crt",
+                                               "key": "C:/certs/a.key"}), [], ""),
         ("TCP 规则开 HTTPS",        base(type="tcp", upstream="127.0.0.1:22",
                                          tls={"on": True, "cert": "x", "key": "y"}), [], "只有 HTTP"),
     ]
@@ -88,6 +89,18 @@ def main() -> int:
         print("%-24s %-6s %-14s %s%s"
               % (label, msgs[0].level if msgs else "-", msgs[0].field if msgs else "-",
                  text, "" if ok else "   <<< 预期包含：%s" % expect))
+    print("-" * 100)
+    # round trip: cert/key survive a save while HTTPS is off, and a rule that
+    # never had TLS still writes no tls block at all
+    off = base(tls={"on": False, "cert": "C:/certs/a.crt", "key": "C:/certs/a.key"}).to_dict()
+    plain = base().to_dict()
+    rt_ok = (off.get("tls") == {"on": False, "cert": "C:/certs/a.crt", "key": "C:/certs/a.key"}
+             and "tls" not in plain
+             and Rule.from_dict(off).tls.cert == "C:/certs/a.crt"
+             and Rule.from_dict(off).is_tls is False)
+    print("HTTPS 关闭保存后证书路径保留：%s" % ("通过" if rt_ok else "失败  <<< to_dict/from_dict 不一致"))
+    if not rt_ok:
+        bad += 1
     print("-" * 100)
     print("用例 %d 条，不符预期 %d 条" % (len(cases()), bad))
     return 1 if bad else 0

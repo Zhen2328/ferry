@@ -71,6 +71,8 @@ class TlsOpts:
 
     tls.on may be omitted in hand written rules.json: having a cert or key is
     enough to turn it on. The console always writes "on" explicitly.
+    cert/key are kept even while on is False, so turning HTTPS off in the
+    console does not lose the paths and turning it back on needs no retyping.
     """
     on: bool = False
     cert: str = ""          # PEM chain (leaf + intermediates), e.g. lego's .crt
@@ -142,7 +144,7 @@ class Rule:
             # switching back to http restores them, just do not emit them twice
             d["image"] = asdict(self.image)
             d["auth"] = asdict(self.auth)
-        if not self.tls.on:
+        if not self.tls.on and not (self.tls.cert or self.tls.key):
             d.pop("tls", None)          # keep plain-HTTP rules.json clean
         return d
 
@@ -364,8 +366,6 @@ def validate(rule: Rule,
             err("tls", "只有 HTTP 规则才能启用 HTTPS")
         else:
             out.extend(_tls_issues(rule.tls, base_dir))
-    elif rule.tls.cert or rule.tls.key:
-        warn("tls", "填了证书/私钥但 HTTPS 没开，证书不会生效（把 tls.on 设为 true）")
 
     return out
 

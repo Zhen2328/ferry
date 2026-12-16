@@ -177,12 +177,13 @@ input.cb{width:18px;height:18px;padding:0;flex:none;accent-color:var(--accent);c
         <select id="f-tls-on">
           <option value="0">关闭（明文 HTTP）</option>
           <option value="1">开启（HTTPS）</option></select>
+        <div class="note hide" id="hint-tls"></div>
         <div id="tls-fields" class="hide">
           <label>证书文件（.crt / .pem，需含中间证书）</label>
           <input id="f-tls-cert" class="mono" placeholder="C:\certs\certificates\example.duckdns.org.crt">
           <label>私钥文件（.key）</label>
           <input id="f-tls-key" class="mono" placeholder="C:\certs\certificates\example.duckdns.org.key">
-          <div class="note">开启后该端口只认 HTTPS，手机等客户端要改用 https://域名:端口；证书文件更新（续期）后新连接自动用新证书，不用重启</div>
+          <div class="note">开启后该端口只认 HTTPS，手机等客户端要改用 https://域名:端口；证书文件更新（续期）后新连接自动用新证书，不用重启。关闭 HTTPS 不会清空这里填的路径，下次开启可直接用</div>
         </div>
       </div>
 
@@ -385,7 +386,14 @@ $("list").onclick = async (e) => {
 };
 
 function syncTls(){
-  $("tls-fields").classList.toggle("hide", $("f-tls-on").value !== "1");
+  const on = $("f-tls-on").value === "1";
+  $("tls-fields").classList.toggle("hide", !on);
+  const saved = $("f-tls-cert").value.trim() || $("f-tls-key").value.trim();
+  const hint = $("hint-tls");
+  if (hint){
+    hint.classList.toggle("hide", on || !saved);
+    hint.textContent = (on || !saved) ? "" : "已保留上次填写的证书/私钥路径，切回「开启」即可直接使用";
+  }
 }
 
 function syncType(){
@@ -512,9 +520,11 @@ $("save").onclick = async () => {
       quality: parseInt($("f-quality").value || "92", 10),
     },
     auth: {on: $("f-auth-on").value === "1", keys: []},
-    tls: ($("f-type").value === "http" && $("f-tls-on").value === "1")
-      ? {on: true, cert: $("f-tls-cert").value.trim(), key: $("f-tls-key").value.trim()}
-      : {on: false, cert: "", key: ""},
+    tls: {
+      on: $("f-type").value === "http" && $("f-tls-on").value === "1",
+      cert: $("f-tls-cert").value.trim(),
+      key: $("f-tls-key").value.trim(),
+    },
     notes: $("f-notes").value.trim(),
   };
   const typed = $("f-key").value.trim();

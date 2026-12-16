@@ -6,7 +6,7 @@
 
 ## 下载（免安装）
 
-不装 Python 也能用：到 [Releases](https://github.com/Zhen2328/ferry/releases) 下载 `ferry-0.2.5-win64.zip`，解压后双击 `ferry.exe`。
+不装 Python 也能用：到 [Releases](https://github.com/Zhen2328/ferry/releases) 下载 `ferry-0.2.6-win64.zip`，解压后双击 `ferry.exe`。
 
 - 包内是 PyInstaller onedir 产物，整个 `ferry` 目录拷到任意位置即可运行
 - 首次启动是空白配置（0 条规则、不开机自启），在控制台「新建规则」开始
@@ -100,7 +100,7 @@ ssh -p 18222 用户名@127.0.0.1
 
 ### 4. 给端口加 HTTPS —— `examples/https-llm.json`
 
-http 规则加 `tls` 就让**同一个监听端口**直接变成 HTTPS（该端口只认 HTTPS，客户端要改用 `https://`；防火墙端口不用变）。控制台「编辑规则」里也有对应的 HTTPS 开关和证书/私钥路径。
+http 规则加 `tls` 就让**同一个监听端口**直接变成 HTTPS（该端口只认 HTTPS，客户端要改用 `https://`；防火墙端口不用变）。控制台「编辑规则」里也有对应的 HTTPS 开关和证书/私钥路径；关闭开关只会让端口改回 HTTP，已填的路径会保留，下次开启不用重填。
 
 ```json
 "tls": {
@@ -226,7 +226,7 @@ build.cmd
 
 ## 版本
 
-当前 `0.2.5`。
+当前 `0.2.6`。
 
 ## 许可
 
