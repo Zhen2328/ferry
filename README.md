@@ -111,7 +111,7 @@ http 规则加 `tls` 就让**同一个监听端口**直接变成 HTTPS（该端�
 ```
 
 - `cert` 用含中间证书的 fullchain（lego 生成的 `.crt` 就是），`key` 是私钥；`on` 省略时只要填了 cert/key 也视为开启
-- `cert`/`key` 支持 `%ENV%` 变量；相对路径按 `rules.json` 所在目录解析
+- `cert`/`key` 路径写法：相对路径按 **`rules.json` 所在目录**解析（打包版默认就是这个 `rules.json` 所在目录，即 `ferry.exe` 同级；整个安装目录搬走不用改），也支持绝对路径和 `%ENV%` 环境变量；ferry 不会自动搜索证书目录，证书与私钥必须成对填写
 - 保存时校验文件存在且能加载；证书已过期或 14 天内过期会给警告（不拦保存）
 - 续期后文件一变，新连接自动用新证书（比较 mtime/size），旧连接不受影响；文件短暂缺失时沿用旧证书
 
@@ -191,7 +191,7 @@ C:\tools\lego\lego.exe run --accept-tos --email 你的邮箱 --dns duckdns --dns
 | `image.paths` | 只有这些路径才尝试处理，支持 `*` 通配 |
 | `auth.keys` | 该规则允许的密钥列表，留空且 `auth.on=true` 会被拒绝保存 |
 | `tls.on` | 是否在该监听端口终结 TLS（HTTPS）；省略时填了 cert/key 即视为开启 |
-| `tls.cert` / `tls.key` | 证书（含中间证书的 PEM）与私钥（PEM）路径 |
+| `tls.cert` / `tls.key` | 证书（含中间证书的 PEM）与私钥（PEM）路径；相对路径按 `rules.json` 所在目录解析，支持绝对路径与 `%ENV%`，不会自动搜索 |
 | `enabled` | 单条启停，不用删配置 |
 
 控制台端口（默认 18210）同时充当单实例锁：第二次启动会检测到已有实例，同路径则打开控制台，不同路径会弹提示框并退出。

@@ -42,7 +42,7 @@
           "PASTE-YOUR-KEY-HERE"
         ]
       },
-      "notes": "证书和私钥路径换成自己的；客户端填 https://zhengli-llm.duckdns.org:18201/v1（证书只认域名，不能用 IP）。证书续期后新连接自动用新证书，不用重启 ferry。先在 DuckDNS 建子域名并把 A 记录指到电脑的局域网 IP，再用 lego 走 DNS-01 签证书（步骤见 README「给端口加 HTTPS」）"
+      "notes": "证书和私钥路径换成自己的：可写相对 rules.json 所在目录的路径（如 certs\\\\certificates\\\\zhengli-llm.duckdns.org.crt，整个目录搬走不用改），也可写绝对路径；ferry 不会自动搜索证书，两个文件必须成对填写。客户端填 https://zhengli-llm.duckdns.org:18201/v1（证书只认域名，不能用 IP）。证书续期后新连接自动用新证书，不用重启 ferry。先在 DuckDNS 建子域名并把 A 记录指到电脑的局域网 IP，再用 lego 走 DNS-01 签证书（步骤见 README「给端口加 HTTPS」）"
     }
   ]
 }
